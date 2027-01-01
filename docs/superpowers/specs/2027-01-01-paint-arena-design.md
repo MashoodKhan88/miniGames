@@ -79,6 +79,19 @@ All of these rules are **(call)**.
 - Warm-up is practice: the ring stays whole, and anyone who falls is put back.
 - The push is part of `Mover`, so browsers predict it like any other movement. The bump itself is decided by the server.
 
+## How the games look
+
+Each game has its own place: an artist's studio, a kitchen with a hot stove around it, stone slabs over lava, and a sumo ring in a pond.
+
+- This changes only how things look. Decorations never block anyone, and the server knows nothing about them.
+- Everything is drawn in code, so there are no image files. Backgrounds are drawn once into a texture and then copied to the screen each frame.
+- Backgrounds stay paler or darker than the players, who have a white rim, so it is always clear who is where. The mini-map has no detail.
+- Big screens show 2 tiles of the surroundings on either side of the floor.
+- Canvases are drawn at no more than 2 pixels per page pixel, which matters on phones.
+- Going out shows “You died!”, how it happened and where you finished, for about 3 seconds. Everyone else gets one line at the top. Falling players tumble and splash, and come back as ghosts. Someone who joins too late to play is out, but is not told they died.
+- Other players are drawn 100 ms in the past. If a browser sees messages arriving unevenly, it stretches that to as much as 260 ms, speeding them up or slowing them down by no more than 12% so that nobody notices. The cost is that, on a poor connection, others are a little further ahead than they look.
+- With reduced motion turned on, nothing in the background moves and there are no particles.
+
 ## Rooms
 
 - 2 to 8 players, with a 4-letter code. Rooms are listed live in the lobby. Join from the list, by code, or through a `?room=CODE` link. **(call)**

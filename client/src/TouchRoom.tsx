@@ -7,7 +7,7 @@ import { GAMES } from './games.ts';
 import { canFullScreen, goFullScreen } from './fullScreen.ts';
 import { leaveRoom } from './net.ts';
 import { PAINTS } from './paints.ts';
-import { CopyLink, Overlays, Status } from './RoomParts.tsx';
+import { CopyLink, Overlays, Status, winnersOf } from './RoomParts.tsx';
 import type { RoomProps } from './RoomView.tsx';
 import { Scoreboard } from './Scoreboard.tsx';
 import { TouchControls } from './TouchControls.tsx';
@@ -27,7 +27,7 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
 
   return (
     <main className="touch-room">
-      <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} follow />
+      <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} winners={winnersOf(room)} follow />
       <TouchControls keys={keys} />
 
       <Scoreboard room={room} scores={net.scores} selfId={selfId} out={net.out} holder={net.holder} />
@@ -52,7 +52,7 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
         <RecentMessages messages={net.chat} />
         {warmup && <p className="hint">{GAMES[room.game].hint}</p>}
       </div>
-      <Overlays room={room} secondsLeft={secondsLeft} online={net.online} />
+      <Overlays room={room} selfId={selfId} secondsLeft={secondsLeft} online={net.online} deaths={net.deaths} />
 
       {/* Outside the turned part, so it is the same way up as the phone's keyboard */}
       {open === 'chat' && createPortal(

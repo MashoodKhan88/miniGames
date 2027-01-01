@@ -70,5 +70,7 @@ export const CHAT_BURST = 5;
 export const CHAT_WINDOW_TICKS = seconds(5);
 
 // How far in the past other players are drawn, so there is always a known
-// position on either side to move smoothly between
+// position on either side to move smoothly between. It grows on a connection
+// where messages arrive unevenly, but only up to a point.
 export const INTERPOLATION_MS = 100;
+export const MAX_INTERPOLATION_MS = 260;

@@ -33,6 +33,10 @@ test('with nobody to follow, it looks at the middle of the floor', () => {
   assert.ok(Math.abs(c.x + 422 / c.scale - GRID_W / 2) < 1e-6);
 });
 
-test('on a computer the whole floor fits exactly', () => {
-  assert.deepEqual(wholeFloor(960), { scale: 20, x: 0, y: 0 });
+test('on a computer you see the whole floor, in the middle, with its surroundings around it', () => {
+  const c = wholeFloor(960, 540);
+  const [right, bottom] = [c.x + 960 / c.scale, c.y + 540 / c.scale];
+  assert.ok(c.x < -1 && c.y < -1 && right > GRID_W + 1 && bottom > GRID_H + 1);
+  assert.ok(Math.abs(c.x + right - GRID_W) < 1e-6 && Math.abs(c.y + bottom - GRID_H) < 1e-6);
+  assert.ok(c.scale > (960 / GRID_W) * 0.9, 'the floor is still nearly as big as it can be');
 });

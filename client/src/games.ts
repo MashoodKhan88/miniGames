@@ -9,6 +9,8 @@ type GameInfo = {
   hint: string;
   /** Whether players go out one by one, rather than all playing to the end for points */
   knockout: boolean;
+  /** What happened to a player who went out: told to them, and to everyone else */
+  death?: { you: string; them: string };
 };
 
 /** What players are told about each game. */
@@ -34,6 +36,7 @@ export const GAMES: Record<GameId, GameInfo> = {
     ],
     hint: 'Touch someone to pass the bomb. Whoever has it when it goes off is out.',
     knockout: true,
+    death: { you: 'The bomb went off in your hands', them: 'blew up' },
   },
   floor: {
     name: 'Falling Floor',
@@ -45,6 +48,7 @@ export const GAMES: Record<GameId, GameInfo> = {
     ],
     hint: 'Keep moving. Cracked slabs fall if you stay or step on them again. Dash to jump a gap.',
     knockout: true,
+    death: { you: 'You fell into the lava', them: 'fell into the lava' },
   },
   sumo: {
     name: 'Sumo Bump',
@@ -56,5 +60,6 @@ export const GAMES: Record<GameId, GameInfo> = {
     ],
     hint: 'Dash into people to knock them off. Stay on the ring, which keeps shrinking.',
     knockout: true,
+    death: { you: 'You went over the edge', them: 'went over the edge' },
   },
 };

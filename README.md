@@ -86,7 +86,7 @@ Each room is for one game. Rooms, chat and the list of open rooms know nothing a
 1. Write the rules in `server/games/`, with tests beside the others. `hotPotato.ts` is a good guide. `Runners` handles players and movement for you, `Floor` handles the tiles, and `Knockout` handles who is out in games where the last one in wins.
 2. Add its name to `GAME_IDS` in `constants.ts`. The type checker then points to the lists that need it: `server/games/index.ts` for the rules and `client/src/games.ts` for the name and instructions. The home page and the game's own page follow from those.
 3. Draw its cover in `client/src/GameArt.tsx`. If its name uses a letter that isn't in `LETTERS` in `TitleFloor.tsx`, add that too.
-4. If it needs to send something new, extend `GameSnapshot` and `GameTick` in `protocol.ts`, then draw it in `renderer.ts`. If it isn't played on the painted floor, add a `Ground` in `client/src/game/ground.ts`.
+4. If it needs to send something new, extend `GameSnapshot` and `GameTick` in `protocol.ts`, then draw it in `renderer.ts`. If it isn't played on the painted floor, add a `Ground` in `client/src/game/ground.ts`. Backgrounds are drawn in code, once, when the game opens (see `texture.ts`), so they can be detailed without slowing the game down.
 
 ## Hosting
 

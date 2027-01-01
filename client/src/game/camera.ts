@@ -1,5 +1,11 @@
 import { GRID_H, GRID_W } from '../../../shared/constants.ts';
 
+/**
+ * Canvas pixels for each pixel of the page. Some phones have 3 or more, but
+ * nobody can see past 2, and every extra one slows the game down.
+ */
+export const sharpness = (): number => Math.min(devicePixelRatio, 2);
+
 /** Which part of the floor is on screen: the tile at the top left, and pixels per tile */
 export type Camera = { scale: number; x: number; y: number };
 
@@ -23,9 +29,13 @@ export function followCamera(width: number, height: number, player: { x: number;
   };
 }
 
+/** How much to show on either side of the floor on big screens, in tiles */
+const SURROUNDINGS = 2;
+
 /** Shows everything at once, for big screens. */
-export function wholeFloor(width: number): Camera {
-  return { scale: width / GRID_W, x: 0, y: 0 };
+export function wholeFloor(width: number, height: number): Camera {
+  const scale = width / (GRID_W + SURROUNDINGS * 2);
+  return { scale, x: -SURROUNDINGS, y: (GRID_H - height / scale) / 2 };
 }
 
 function startOfView(center: number, view: number, size: number, margin: number): number {

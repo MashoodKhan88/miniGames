@@ -6,7 +6,7 @@ import type { ArenaState } from './game/arenaState.ts';
 import { GAMES } from './games.ts';
 import { KeyState } from './game/input.ts';
 import { leaveRoom, type NetState } from './net.ts';
-import { CopyLink, Overlays, Status, useSecondsLeft } from './RoomParts.tsx';
+import { CopyLink, Overlays, Status, useSecondsLeft, winnersOf } from './RoomParts.tsx';
 import { Scoreboard } from './Scoreboard.tsx';
 import { shareLink } from './share.ts';
 import { TouchRoom } from './TouchRoom.tsx';
@@ -45,8 +45,8 @@ function DesktopRoom({ net, room, arena, selfId, keys, secondsLeft, link }: Room
       </header>
 
       <div className="stage">
-        <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} />
-        <Overlays room={room} secondsLeft={secondsLeft} online={net.online} />
+        <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} winners={winnersOf(room)} />
+        <Overlays room={room} selfId={selfId} secondsLeft={secondsLeft} online={net.online} deaths={net.deaths} />
       </div>
 
       <aside>

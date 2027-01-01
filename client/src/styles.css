@@ -155,6 +155,7 @@ a.tile:hover { scale: 1.02; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   a.tile { transition: none; }
   .game-tile:hover .art-bomb { animation: none; }
+  .countdown span, .death strong, .death p, .results { animation: none; }
 }
 
 /* Room. The arena takes whatever space is left, without needing to scroll. */
@@ -189,6 +190,29 @@ a.tile:hover { scale: 1.02; z-index: 1; }
   position: absolute; inset: 0; display: grid; place-items: center;
   font-size: clamp(5rem, 18vw, 13rem); font-weight: 900; pointer-events: none;
 }
+.countdown span, .death strong { -webkit-text-stroke: 0.1em #fff; paint-order: stroke fill; }
+.countdown span { animation: pop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.go span { color: var(--cobalt); animation: go 0.8s ease-out both; }
+@keyframes pop { from { opacity: 0; transform: scale(1.7); } }
+@keyframes go { 0% { opacity: 0; transform: scale(0.5); } 25%, 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+
+/* Both last as long as DEATH_SHOWN_MS in net.ts */
+.death {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.2rem;
+  border-radius: 1rem; color: #fff; text-align: center; font-size: 1.25rem; font-weight: 700; pointer-events: none;
+  background: radial-gradient(farthest-side, rgb(27 33 80 / 0.55), rgb(140 18 10 / 0.75));
+  animation: show-briefly 2.8s ease-out both;
+}
+.death strong { color: #f0402f; font-size: clamp(3.5rem, 9vw, 7rem); font-weight: 900; line-height: 1.15; animation: pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.death p { animation: rise 0.4s 0.25s ease-out both; }
+.death .place { font-weight: 400; animation-delay: 0.4s; }
+.fallen { position: absolute; top: 0.9rem; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 0.35rem; pointer-events: none; }
+.fallen li {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.9rem; border-radius: 0.75rem;
+  background: var(--ink); color: #fff; white-space: nowrap; animation: show-briefly 2.8s ease-out both;
+}
+@keyframes show-briefly { 0%, 100% { opacity: 0; } 8%, 82% { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(0.8rem); } }
 .reconnecting {
   position: absolute; inset: 0; display: grid; place-items: center; border-radius: 1rem;
   background: rgb(220 227 236 / 0.8); font-size: 1.4rem; font-weight: 700;
@@ -197,7 +221,9 @@ a.tile:hover { scale: 1.02; z-index: 1; }
   position: absolute; top: 50%; left: 50%; translate: -50% -50%;
   width: min(30rem, 92%); max-height: 94%; overflow: auto;
   padding: 1.5rem; border-radius: 1.25rem; background: var(--ink); color: #fff;
+  animation: arrive 0.35s ease-out both;
 }
+@keyframes arrive { from { opacity: 0; transform: translateY(1.5rem) scale(0.96); } }
 .results h2 { margin-bottom: 0.9rem; font-size: 1.9rem; font-weight: 800; overflow-wrap: anywhere; }
 .results li { display: grid; grid-template-columns: auto 8rem 1fr 3.5rem; align-items: center; gap: 0.7rem; padding: 0.25rem 0; }
 .results .bar[hidden] { display: block; visibility: hidden; }
@@ -313,6 +339,9 @@ kbd { display: inline-block; margin-right: 0.15rem; padding: 0 0.4rem; border-ra
 .touch-room .feed .swatch { width: 0.65rem; height: 0.65rem; }
 .touch-room .reconnecting { border-radius: 0; }
 .touch-room .countdown { font-size: 9rem; }
+.touch-room .death { border-radius: 0; font-size: 1.1rem; }
+.touch-room .death strong { font-size: 4.5rem; }
+.touch-room .fallen { top: calc(var(--top) + 3rem); font-size: 0.9rem; }
 
 .chat-sheet {
   position: fixed; inset: 0 0 auto; z-index: 1; display: flex; flex-direction: column; gap: 0.5rem; height: 50dvh;

@@ -1,4 +1,4 @@
-import { GRID_H, GRID_W, INTERPOLATION_MS, TICK_MS } from '../../../shared/constants.ts';
+import { GRID_H, GRID_W, INTERPOLATION_MS, MAX_INTERPOLATION_MS, TICK_MS } from '../../../shared/constants.ts';
 import { createMover, stepMover } from '../../../shared/movement.ts';
 import type {
   Axis, Bomb, Burst, GameSnapshot, GameTick, Input, Mover, PlayerFrame, PotatoState,
@@ -23,6 +23,10 @@ type Remote = { color: number; path: { time: number; frame: PlayerFrame }[] };
 const MAX_EASED_TILES = 7;
 /** How much of a correction is left after each tick */
 const EASE_PER_TICK = 0.8;
+/** Spare time on top of the latest message we expect, in ms */
+const SPARE_MS = 12;
+/** How much faster or slower than real time others may move while we adjust. Too little to notice. */
+const MAX_SLEW = 0.12;
 
 /**
  * The browser's picture of the game.
@@ -33,7 +37,8 @@ const EASE_PER_TICK = 0.8;
  *   in `pending` until the server says it has applied it too. Whenever the
  *   server reports, we start from its position and re-apply what is pending.
  * - Everyone else is drawn 100 ms in the past, where we know both the position
- *   before and the position after, and can move smoothly between them.
+ *   before and the position after, and can move smoothly between them. If
+ *   messages often come later than that, they are drawn further back.
  */
 export class ArenaState {
   readonly selfId: string;
@@ -51,6 +56,8 @@ export class ArenaState {
   #previous = { x: 0, y: 0 };
   /** The part of a correction not yet shown */
   #offset = { x: 0, y: 0 };
+  /** How far between two ticks we last drew */
+  #alpha = 0;
   #pending: Input[] = [];
   #seq = 0;
   #frozen = true;
@@ -58,6 +65,11 @@ export class ArenaState {
   #remotes = new Map<string, Remote>();
   /** Local time minus server time, as best we can tell */
   #clockOffset: number | null = null;
+  /** How far in the past to draw others, going by how late messages have been */
+  #delay = INTERPOLATION_MS;
+  /** Local time minus the server time being drawn. Follows the two above without jumping. */
+  #lag: number | null = null;
+  #viewedAt = 0;
 
   #dirty: Set<number> | 'all' = 'all';
   #bursts: Burst[] = [];
@@ -77,6 +89,7 @@ export class ArenaState {
     this.#frozen = s.frozen;
     this.#remotes.clear();
     this.#clockOffset = null;
+    this.#lag = null;
     this.#applyFrames(s.players, s.tick, now);
     this.#offset = { x: 0, y: 0 };
     this.#previous = { x: this.#me.x, y: this.#me.y };
@@ -104,20 +117,23 @@ export class ArenaState {
     this.#pending.push(input);
     this.#offset.x *= EASE_PER_TICK;
     this.#offset.y *= EASE_PER_TICK;
+    this.#alpha = 0;
     return input;
   }
 
   /** Where to draw everyone. `alpha` is how far we are from the last tick to the next. */
   view(now: number, alpha: number): PlayerView[] {
     const views: PlayerView[] = [];
-    const time = now - (this.#clockOffset ?? 0) - INTERPOLATION_MS;
+    const time = now - this.#followClock(now);
+    this.#alpha = alpha;
+    const eased = EASE_PER_TICK ** alpha;
     for (const [id, remote] of this.#remotes) {
       const { x, y, frame } = pointOnPath(remote.path, time);
       views.push(this.#toView(id, remote.color, x, y, frame));
     }
     if (this.#myColor !== null) {
-      const x = mix(this.#previous.x, this.#me.x, alpha) + this.#offset.x;
-      const y = mix(this.#previous.y, this.#me.y, alpha) + this.#offset.y;
+      const x = mix(this.#previous.x, this.#me.x, alpha) + this.#offset.x * eased;
+      const y = mix(this.#previous.y, this.#me.y, alpha) + this.#offset.y * eased;
       views.push(this.#toView(this.selfId, this.#myColor, x, y, this.#me));
     }
     return views;
@@ -169,8 +185,10 @@ export class ArenaState {
     if (dx === 0 && dy === 0) return;
     this.#previous.x -= dx;
     this.#previous.y -= dy;
-    this.#offset.x += dx;
-    this.#offset.y += dy;
+    // Part of the way to the next tick, some of the offset is already gone
+    const eased = EASE_PER_TICK ** this.#alpha;
+    this.#offset.x += dx / eased;
+    this.#offset.y += dy / eased;
     if (Math.hypot(this.#offset.x, this.#offset.y) > MAX_EASED_TILES) this.#offset = { x: 0, y: 0 };
   }
 
@@ -188,7 +206,22 @@ export class ArenaState {
    */
   #syncClock(offset: number): void {
     if (this.#clockOffset === null || offset < this.#clockOffset) this.#clockOffset = offset;
-    else this.#clockOffset += (offset - this.#clockOffset) * 0.01;
+    else this.#clockOffset += (offset - this.#clockOffset) * 0.001;
+
+    // Wait for the latest messages at once, and go back to waiting less only slowly
+    const needed = offset - this.#clockOffset + TICK_MS + SPARE_MS;
+    const delay = Math.min(MAX_INTERPOLATION_MS, Math.max(INTERPOLATION_MS, needed));
+    if (delay > this.#delay) this.#delay = delay;
+    else this.#delay += (delay - this.#delay) * 0.003;
+  }
+
+  /** Adjusts a little each frame, so that others speed up or slow down slightly rather than jump. */
+  #followClock(now: number): number {
+    const target = (this.#clockOffset ?? 0) + this.#delay;
+    const most = Math.max(0, now - this.#viewedAt) * MAX_SLEW;
+    this.#viewedAt = now;
+    this.#lag = this.#lag === null ? target : this.#lag + Math.max(-most, Math.min(most, target - this.#lag));
+    return this.#lag;
   }
 }
 

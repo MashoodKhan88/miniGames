@@ -191,3 +191,67 @@ test('being knocked flying looks smooth, even when the news arrives late', () =>
   assert.ok(last < 14, 'b was knocked away');
   assert.ok(biggest < 1.7, `b jumped ${biggest} tiles at once`);
 });
+
+/** How far `other` moves on screen each frame, at 60 frames a second, if news is up to `jitter` ms late */
+function stepsOnScreen(jitter: number): number[] {
+  const { game, state } = setup();
+  let seed = 1;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const FRAME = 1000 / 60;
+  const onTheWay: { due: number; change: GameTick }[] = [];
+  const steps: number[] = [];
+  let [nextTick, due, seq] = [0, 0, 0];
+  let last = find(state, 'other', 0).x;
+  for (let now = 0; now < 15000; now += FRAME) {
+    for (; nextTick <= now; nextTick += TICK_MS) {
+      game.input('other', [{ seq: ++seq, dx: Math.floor(nextTick / 1400) % 2 ? -1 : 1, dy: 0, dash: false }]);
+      game.tick();
+      // Messages can be late, but they never overtake each other
+      due = Math.max(due, nextTick + 60 + random() * jitter);
+      onTheWay.push({ due, change: game.changes() });
+    }
+    while (onTheWay[0] && onTheWay[0].due <= now) state.applyTick(onTheWay.shift()!.change, now);
+    const { x } = find(state, 'other', now);
+    // Give it a few seconds to learn what the connection is like
+    if (now > 4000) steps.push(Math.abs(x - last));
+    last = x;
+  }
+  return steps;
+}
+
+test('on a poor connection, other players still move evenly', () => {
+  const even = 9 / 60;
+  const steps = stepsOnScreen(160);
+  const uneven = steps.filter((step) => Math.abs(step - even) > even * 0.35).length / steps.length;
+  assert.ok(uneven < 0.04, `${(uneven * 100).toFixed(1)}% of frames were uneven`);
+  assert.ok(Math.max(...steps) < even * 2, `jumped ${Math.max(...steps)} tiles`);
+});
+
+test('on a good connection, other players are not shown any later than they need to be', () => {
+  const { game, state } = setup();
+  for (let i = 1; i <= 90; i++) {
+    game.input('other', [{ seq: i, dx: -1, dy: 0, dash: false }]);
+    game.tick();
+    state.applyTick(game.changes(), i * TICK_MS);
+  }
+  const behind = Math.abs(find(state, 'other', 90 * TICK_MS).x - game.snapshot().players.find((p) => p.id === 'other')!.x);
+  assert.ok(behind < 9 * 0.11, `${behind} tiles behind`);
+});
+
+test('a correction glides in, with no little steps from one tick to the next', () => {
+  const { game, state } = setup();
+  for (let i = 0; i < 10; i++) state.step(1, 0, false);
+  for (let i = 0; i < 12; i++) game.tick();
+  find(state, 'me', 0, 0.5);
+  const before = find(state, 'me', 0, 0.5).x;
+  // The server never heard about any of that
+  const change = game.changes();
+  change.players.find((p) => p.id === 'me')!.lastSeq = 10;
+  state.applyTick(change, 0);
+  assert.ok(Math.abs(find(state, 'me', 0, 0.5).x - before) < 1e-9, 'nothing jumps when the news arrives');
+  for (let i = 0; i < 8; i++) {
+    const end = find(state, 'me', 0, 1).x;
+    state.step(0, 0, false);
+    assert.ok(Math.abs(find(state, 'me', 0, 0).x - end) < 1e-9, 'one tick carries on where the last one ended');
+  }
+});

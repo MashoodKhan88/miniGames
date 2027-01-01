@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MIN_PLAYERS } from '../../shared/constants.ts';
 import type { RoomState, RoundResult } from '../../shared/protocol.ts';
 import { GAMES } from './games.ts';
-import { startGame } from './net.ts';
+import { type Death, startGame } from './net.ts';
 import { PAINTS } from './paints.ts';
 import { copyText } from './share.ts';
 
@@ -44,16 +44,72 @@ export function Status({ room, selfId, secondsLeft, out, holder }: StatusProps) 
   );
 }
 
-/** What is shown over the arena: the countdown, the results, or that we are offline. */
-export function Overlays({ room, secondsLeft, online }: { room: RoomState; secondsLeft: number; online: boolean }) {
+type OverlayProps = { room: RoomState; selfId: string; secondsLeft: number; online: boolean; deaths: Death[] };
+
+/** What is shown over the arena: the countdown, who died, the results, or that we are offline. */
+export function Overlays({ room, selfId, secondsLeft, online, deaths }: OverlayProps) {
+  const justStarted = useJustStarted(room.phase);
+  const mine = deaths.find((d) => d.id === selfId);
   return (
     <>
-      {room.phase === 'countdown' && <p className="countdown" aria-live="assertive">{secondsLeft}</p>}
+      {/* The key makes each number a new element, so that each one pops in */}
+      {room.phase === 'countdown' && <p className="countdown" aria-live="assertive"><span key={secondsLeft}>{secondsLeft}</span></p>}
+      {justStarted && <p className="countdown go"><span>Go!</span></p>}
+      {room.phase === 'round' && mine && <YouDied key={mine.key} place={mine.place} how={GAMES[room.game].death?.you} />}
+      {room.phase === 'round' && <Fallen room={room} deaths={deaths.filter((d) => d !== mine)} />}
       {room.phase === 'results' && room.results && <Results results={room.results} ranked={GAMES[room.game].knockout} />}
       {!online && <p className="reconnecting" role="status">Reconnecting…</p>}
     </>
   );
 }
+
+function YouDied({ place, how }: { place: number | null; how: string | undefined }) {
+  // Phones buzz, where the browser allows it
+  useEffect(() => { navigator.vibrate?.(150); }, []);
+  return (
+    <div className="death" role="alert">
+      <strong>You died!</strong>
+      <p>{how}</p>
+      <p className="place">{place === null ? 'Nobody is left, so it’s a tie' : `You finished ${ordinal(place)}`}</p>
+    </div>
+  );
+}
+
+/** A line for everyone else who has just gone out */
+function Fallen({ room, deaths }: { room: RoomState; deaths: Death[] }) {
+  return (
+    <ul className="fallen" aria-live="polite">
+      {deaths.slice(-3).map(({ key, id }) => {
+        const player = room.players.find((p) => p.id === id);
+        return player && (
+          <li key={key}>
+            <i className="swatch" style={{ background: PAINTS[player.color] }} />
+            <span><b>{player.name}</b> {GAMES[room.game].death?.them}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** True for a moment when the countdown ends, but not when joining halfway through a round */
+function useJustStarted(phase: RoomState['phase']): boolean {
+  const [started, setStarted] = useState(false);
+  const before = useRef(phase);
+  useEffect(() => {
+    const begins = before.current === 'countdown' && phase === 'round';
+    before.current = phase;
+    setStarted(begins);
+    if (!begins) return;
+    const timer = setTimeout(() => setStarted(false), 800);
+    return () => clearTimeout(timer);
+  }, [phase]);
+  return started;
+}
+
+/** The ids of whoever just won, while the results are up */
+export const winnersOf = (room: RoomState): string[] =>
+  room.phase === 'results' ? (room.results ?? []).filter((r) => r.won).map((r) => r.id) : [];
 
 /** `ranked` shows finishing places; otherwise, how much of the floor each player covered. */
 function Results({ results, ranked }: { results: RoundResult[]; ranked: boolean }) {
@@ -101,12 +157,14 @@ export function CopyLink({ link }: { link: string }) {
 }
 
 export function useSecondsLeft(endsAt: number | null): number {
-  const [now, setNow] = useState(() => performance.now());
+  const left = () => (endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)));
+  // Only the whole seconds are kept, so the page isn't redrawn in between
+  const [seconds, setSeconds] = useState(left);
   useEffect(() => {
-    setNow(performance.now());
+    setSeconds(left());
     if (endsAt === null) return;
-    const timer = setInterval(() => setNow(performance.now()), 100);
+    const timer = setInterval(() => setSeconds(left()), 100);
     return () => clearInterval(timer);
   }, [endsAt]);
-  return endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000));
+  return seconds;
 }

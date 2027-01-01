@@ -5,7 +5,13 @@ import type {
   ChatMessage, ClientToServer, Input, JoinReply, RoomState, RoomSummary, ServerToClient,
 } from '../../shared/protocol.ts';
 import { ArenaState } from './game/arenaState.ts';
+import { whoDied } from './game/deaths.ts';
 import { gamePage, goTo, HOME, roomInUrl, roomPage } from './route.ts';
+
+/** `place` is where they finished, or null if nobody is left and it is a tie */
+export type Death = { key: number; id: string; place: number | null };
+/** As long as the animations in styles.css */
+const DEATH_SHOWN_MS = 2800;
 
 /**
  * The connection to the server, and everything the screens need to know from it.
@@ -31,12 +37,14 @@ export type NetState = {
   scores: Record<string, number>;
   /** The ids of players who are out of this round */
   out: string[];
+  /** Players who went out in the last few seconds */
+  deaths: Death[];
   /** Hot potato only: who has the bomb */
   holder: string | null;
   chat: ChatMessage[];
 };
 
-const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], holder: null, chat: [] };
+const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], deaths: [], holder: null, chat: [] };
 
 let state: NetState = {
   online: false, resuming: savedPlace() !== null, lobby: null, lanOrigin: null, notice: null, ...NO_ROOM,
@@ -79,6 +87,7 @@ socket.on('snapshot', (snapshot) => {
 socket.on('tick', (tick) => {
   state.arena?.applyTick(tick, performance.now());
   if (tick.scores) update({ scores: tick.scores });
+  for (const id of whoDied(state.out, tick)) announceDeath(id, tick.players.length - tick.out!.length);
   // These come with every tick, but the screens only need to hear of a change
   if (tick.out && tick.out.join() !== state.out.join()) update({ out: tick.out });
   if (tick.potato && tick.potato.holder !== state.holder) update({ holder: tick.potato.holder });
@@ -89,6 +98,13 @@ socket.on('closed', (reason) => {
   leaveRoom(); // also puts us back on the lobby's mailing list
   update({ notice: reason });
 });
+
+let deathCount = 0;
+function announceDeath(id: string, stillIn: number): void {
+  const key = ++deathCount;
+  update({ deaths: [...state.deaths, { key, id, place: stillIn > 0 ? stillIn + 1 : null }] });
+  setTimeout(() => update({ deaths: state.deaths.filter((d) => d.key !== key) }), DEATH_SHOWN_MS);
+}
 
 function enterRoom(reply: Extract<JoinReply, { ok: true }>): void {
   savePlace({ code: reply.code, token: reply.token });
