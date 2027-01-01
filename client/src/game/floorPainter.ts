@@ -1,7 +1,5 @@
 import { tileColor } from '../paints.ts';
 
-const TILE = 24;
-
 /**
  * Keeps a picture of the floor, redrawing only the tiles that change.
  *
@@ -13,12 +11,15 @@ export class FloorPainter {
   #ctx: CanvasRenderingContext2D;
   #w: number;
   #h: number;
+  #tile: number;
 
-  constructor(w: number, h: number) {
+  /** `tile` is how many pixels wide to draw each tile */
+  constructor(w: number, h: number, tile = 24) {
+    this.#tile = tile;
     this.#w = w;
     this.#h = h;
-    this.canvas.width = w * TILE;
-    this.canvas.height = h * TILE;
+    this.canvas.width = w * tile;
+    this.canvas.height = h * tile;
     this.#ctx = this.canvas.getContext('2d')!;
   }
 
@@ -41,13 +42,14 @@ export class FloorPainter {
 
   #drawTile(floor: Uint8Array, x: number, y: number): void {
     const ctx = this.#ctx;
+    const size = this.#tile;
     const own = floor[y * this.#w + x]!;
     const at = (tx: number, ty: number) =>
       tx < 0 || ty < 0 || tx >= this.#w || ty >= this.#h ? own : floor[ty * this.#w + tx]!;
 
-    const px = x * TILE;
-    const py = y * TILE;
-    const half = TILE / 2;
+    const px = x * size;
+    const py = y * size;
+    const half = size / 2;
     // Top left, top right, bottom right, bottom left: the order roundRect uses
     const radii = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy]) => {
       const beside = at(x + dx!, y);
@@ -60,7 +62,7 @@ export class FloorPainter {
 
     ctx.fillStyle = tileColor(own);
     ctx.beginPath();
-    ctx.roundRect(px, py, TILE, TILE, radii);
+    ctx.roundRect(px, py, size, size, radii);
     ctx.fill();
   }
 }

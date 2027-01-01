@@ -6,18 +6,22 @@ import { keyBelongsToPage, type KeyState } from './game/input.ts';
 import { Renderer } from './game/renderer.ts';
 import { sendInputs } from './net.ts';
 
-type Props = { arena: ArenaState; keys: KeyState; players: RoomPlayer[]; online: boolean };
+type Props = { arena: ArenaState; keys: KeyState; players: RoomPlayer[]; online: boolean;
+  /** Stay close to the player, with a mini-map, instead of showing the whole floor */
+  follow?: boolean;
+};
 
 /** The canvas, the keyboard, and the loop that turns controls into movement. */
-export function Arena({ arena, keys, players, online }: Props) {
+export function Arena({ arena, keys, players, online, follow = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const mapRef = useRef<HTMLCanvasElement>(null);
   // Read by the loop, which shouldn't restart whenever these change
   const live = useRef({ names: new Map<string, string>(), online });
   live.current = { names: new Map(players.map((p) => [p.id, p.name])), online };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const renderer = new Renderer(canvas);
+    const renderer = new Renderer(canvas, mapRef.current);
 
     const resize = new ResizeObserver(() => {
       canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
@@ -63,7 +67,12 @@ export function Arena({ arena, keys, players, online }: Props) {
       removeEventListener('blur', letGo);
       removeEventListener('focusin', onFocus);
     };
-  }, [arena, keys]);
+  }, [arena, keys, follow]);
 
-  return <canvas ref={canvasRef} className="arena-canvas" role="img" aria-label="The arena floor" />;
+  return (
+    <>
+      <canvas ref={canvasRef} className="arena-canvas" role="img" aria-label="The arena floor" />
+      {follow && <canvas ref={mapRef} className="mini-map" role="img" aria-label="Map of the whole floor" />}
+    </>
+  );
 }

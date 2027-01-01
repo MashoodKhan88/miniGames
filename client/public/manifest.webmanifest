@@ -1,0 +1,9 @@
+{
+  "name": "Paint Arena",
+  "short_name": "Paint Arena",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#dce3ec",
+  "theme_color": "#dce3ec",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -22,11 +22,11 @@ Open http://localhost:3000, type a name and create a room. To try it alone, open
 
 | Control | Keyboard | Touchscreen |
 |---|---|---|
-| Move | W A S D or arrow keys | Drag on the pad |
+| Move | W A S D or arrow keys | Joystick |
 | Dash (3 second recharge, shown by your ring) | Space | Dash button |
-| Chat | Enter to type, Enter to send, Esc to go back | Tap the message box |
+| Chat | Enter to type, Enter to send, Esc to go back | Chat button |
 
-On a phone, turn it sideways for a bigger arena.
+On a phone the arena fills the screen and always plays sideways, even if the phone's rotation is locked. Android goes full screen by itself. On an iPhone, Safari keeps its address bar unless you use Share > Add to Home Screen and open the game from there.
 
 ## Work on it
 
@@ -50,6 +50,7 @@ server/
 client/src/
   net.ts             The connection, and what the screens know from it
   game/arenaState.ts Prediction and smoothing
+  game/camera.ts     What part of the floor is on screen
   game/renderer.ts   Drawing
   *.tsx              Screens
 tests/

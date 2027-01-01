@@ -1,10 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { stickDirection, type KeyState } from './game/input.ts';
+import { intoTurnedView, stickDirection, type KeyState } from './game/input.ts';
 
 /** How far the knob travels from the middle, in pixels */
-const REACH = 44;
+const REACH = 46;
 
-/** A pad to steer with one thumb and a button to dash with the other. */
+/** Must match the media query in styles.css that turns the room */
+const turned = matchMedia('(orientation: portrait)');
+/** A distance on the phone's screen, as seen in the game */
+const inGame = (x: number, y: number) => (turned.matches ? intoTurnedView(x, y) : { x, y });
+
+/** A fixed joystick on the left to steer, and a button on the right to dash. */
 export function TouchControls({ keys }: { keys: KeyState }) {
   const pad = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
@@ -13,39 +18,32 @@ export function TouchControls({ keys }: { keys: KeyState }) {
   useEffect(() => {
     const el = pad.current!;
     let thumb: number | null = null;
-    let center = { x: 0, y: 0 };
 
-    const show = (x: number, y: number) => {
-      const box = el.getBoundingClientRect();
-      stick.current!.style.translate = `${center.x - box.left - box.width / 2}px ${center.y - box.top - box.height / 2}px`;
-      knob.current!.style.translate = `${x}px ${y}px`;
+    /** Points the stick at the thumb, measured from its fixed middle. */
+    const follow = (e: PointerEvent) => {
+      const box = stick.current!.getBoundingClientRect();
+      const { x, y } = inGame(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2);
+      // The knob stops at the rim, however far the thumb goes
+      const reach = Math.min(1, REACH / Math.max(1, Math.hypot(x, y)));
+      knob.current!.style.translate = `${x * reach}px ${y * reach}px`;
+      keys.steer(stickDirection(x, y));
     };
     const down = (e: PointerEvent) => {
       if (thumb !== null) return;
       e.preventDefault();
       thumb = e.pointerId;
       el.setPointerCapture(thumb);
-      // The stick appears under the thumb, so there is no need to look for it
-      center = { x: e.clientX, y: e.clientY };
       el.classList.add('held');
-      show(0, 0);
+      follow(e);
     };
     const move = (e: PointerEvent) => {
-      if (e.pointerId !== thumb) return;
-      const x = e.clientX - center.x;
-      const y = e.clientY - center.y;
-      // Past its reach the stick follows the thumb, so turning back is instant
-      const over = Math.max(0, 1 - REACH / Math.max(1, Math.hypot(x, y)));
-      center = { x: center.x + x * over, y: center.y + y * over };
-      show(x * (1 - over), y * (1 - over));
-      keys.steer(stickDirection(x, y));
+      if (e.pointerId === thumb) follow(e);
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId !== thumb) return;
       thumb = null;
       keys.steer({ dx: 0, dy: 0 });
       el.classList.remove('held');
-      stick.current!.style.translate = '';
       knob.current!.style.translate = '';
     };
     el.addEventListener('pointerdown', down);

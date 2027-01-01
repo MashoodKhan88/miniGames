@@ -93,6 +93,8 @@ Room:
  └────────────────────────┘   [say something]
 ```
 
+On touchscreens (added after the first version) the arena fills the screen and is always sideways. The camera follows the player at about 34 tiles across, a mini-map shows the whole floor, and the joystick, Dash button, scores and menu float on top.
+
 The floor is pale and the paint is strong and saturated, so the players' colours are the loudest thing on screen. Names are drawn above characters so colour is never the only way to tell players apart. **(call)**
 
 ## How it's built

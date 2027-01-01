@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KeyState, keyBelongsToPage, stickDirection } from '../client/src/game/input.ts';
+import { KeyState, intoTurnedView, keyBelongsToPage, stickDirection } from '../client/src/game/input.ts';
 
 const still = { dx: 0, dy: 0, dash: false };
 
@@ -85,4 +85,10 @@ test('clearing also lets go of the pad', () => {
   keys.steer({ dx: 1, dy: 0 });
   keys.clear();
   assert.deepEqual(keys.read(), still);
+});
+
+test('with the picture turned on an upright phone, steering matches what you see', () => {
+  // Turned a quarter clockwise, the top of the game is at the phone's right edge
+  assert.deepEqual(intoTurnedView(40, 0), { x: 0, y: -40 }, 'towards the right edge is up');
+  assert.deepEqual(intoTurnedView(0, 40), { x: 40, y: 0 }, 'down the phone is right');
 });

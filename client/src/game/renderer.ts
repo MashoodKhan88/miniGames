@@ -2,34 +2,52 @@ import {
   BOMB_RADIUS, DASH_COOLDOWN_TICKS, GRID_H, GRID_W, PLAYER_RADIUS,
 } from '../../../shared/constants.ts';
 import type { Bomb, Burst } from '../../../shared/protocol.ts';
-import { INK, PAINTS } from '../paints.ts';
+import { INK, PAINTS, PRIMER } from '../paints.ts';
 import type { ArenaState, PlayerView } from './arenaState.ts';
+import { followCamera, wholeFloor, type Camera } from './camera.ts';
 import { FloorPainter } from './floorPainter.ts';
 
 const BURST_MS = 450;
 const FONT = '"Rubik Variable", system-ui, sans-serif';
 
-/** Draws the arena. All positions are in tiles; the canvas is scaled to suit. */
+/** The mini-map is small and slow to change, so it isn't redrawn every frame */
+const MAP_EVERY_FRAMES = 4;
+
+/**
+ * Draws the arena. All positions are in tiles; the canvas is scaled to suit.
+ * Given a mini-map, it follows the player and shows the whole floor there.
+ */
 export class Renderer {
   #canvas: HTMLCanvasElement;
   #ctx: CanvasRenderingContext2D;
-  #floor = new FloorPainter(GRID_W, GRID_H);
+  #map: HTMLCanvasElement | null;
+  #floor: FloorPainter;
+  #frame = 0;
   #bursts: (Burst & { start: number })[] = [];
   #stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement | null) {
+    this.#map = map;
+    this.#floor = new FloorPainter(GRID_W, GRID_H, map ? 64 : 24);
     this.#canvas = canvas;
     this.#ctx = canvas.getContext('2d')!;
   }
 
   draw(arena: ArenaState, names: Map<string, string>, now: number, alpha: number): void {
     const ctx = this.#ctx;
-    const scale = this.#canvas.width / GRID_W;
+    const { width, height } = this.#canvas;
+    // Your own player comes last in the list, so it is drawn on top
+    const players = arena.view(now, alpha);
+    const me = players.find((p) => p.id === arena.selfId) ?? null;
+    const camera = this.#map ? followCamera(width, height, me) : wholeFloor(width);
+    const { scale } = camera;
     this.#floor.update(arena.floor, arena.takeDirtyTiles());
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.#floor.canvas, 0, 0, this.#canvas.width, this.#canvas.height);
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.fillStyle = PRIMER;
+    ctx.fillRect(0, 0, width, height);
+    ctx.setTransform(scale, 0, 0, scale, -camera.x * scale, -camera.y * scale);
+    ctx.drawImage(this.#floor.canvas, 0, 0, GRID_W, GRID_H);
 
     for (const bomb of arena.bombs) this.#drawBomb(bomb, now);
 
@@ -37,10 +55,35 @@ export class Renderer {
     this.#bursts = this.#bursts.filter((b) => now - b.start < BURST_MS);
     if (!this.#stillness.matches) for (const burst of this.#bursts) this.#drawBurst(burst, now);
 
-    // Your own player comes last in the list, so it is drawn on top
-    const players = arena.view(now, alpha);
     for (const player of players) this.#drawPlayer(player, player.id === arena.selfId);
     for (const player of players) this.#drawName(names.get(player.id) ?? '', player, scale);
+
+    if (this.#map && this.#frame++ % MAP_EVERY_FRAMES === 0) this.#drawMap(this.#map, arena, players, camera);
+  }
+
+  #drawMap(map: HTMLCanvasElement, arena: ArenaState, players: PlayerView[], camera: Camera): void {
+    const scale = 6;
+    map.width = GRID_W * scale;
+    map.height = GRID_H * scale;
+    const ctx = map.getContext('2d')!;
+    ctx.scale(scale, scale);
+    ctx.drawImage(this.#floor.canvas, 0, 0, GRID_W, GRID_H);
+    ctx.fillStyle = INK;
+    for (const bomb of arena.bombs) ctx.fillRect(bomb.x - 0.7, bomb.y - 0.7, 1.4, 1.4);
+    for (const p of players) {
+      const isMe = p.id === arena.selfId;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, isMe ? 2 : 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = PAINTS[p.color]!;
+      ctx.strokeStyle = isMe ? INK : '#fff';
+      ctx.lineWidth = 0.8;
+      ctx.fill();
+      ctx.stroke();
+    }
+    // The part of the floor on screen
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.4;
+    ctx.strokeRect(camera.x, camera.y, this.#canvas.width / camera.scale, this.#canvas.height / camera.scale);
   }
 
   #drawPlayer(p: PlayerView, isMe: boolean): void {
@@ -88,7 +131,7 @@ export class Renderer {
 
   #drawName(name: string, p: PlayerView, scale: number): void {
     const ctx = this.#ctx;
-    const size = Math.max(1, (12 * devicePixelRatio) / scale);
+    const size = this.#map ? (14 * devicePixelRatio) / scale : Math.max(1, (12 * devicePixelRatio) / scale);
     const above = p.y - PLAYER_RADIUS - 0.6;
     const y = above - size < 0 ? p.y + PLAYER_RADIUS + 0.5 + size : above;
     ctx.font = `600 ${size}px ${FONT}`;

@@ -67,6 +67,12 @@ export function stickDirection(x: number, y: number): Direction {
   return { dx: (Math.round(Math.cos(angle)) + 0) as Axis, dy: (Math.round(Math.sin(angle)) + 0) as Axis };
 }
 
+/**
+ * Converts a movement on an upright phone into the game's own directions when
+ * the picture has been turned a quarter clockwise to lie sideways.
+ */
+export const intoTurnedView = (x: number, y: number): { x: number; y: number } => ({ x: y, y: 0 - x });
+
 /** Whether a key press is meant for whatever has focus rather than for the game. */
 export function keyBelongsToPage(target: EventTarget | null, code: string): boolean {
   const el = target as HTMLElement | null;

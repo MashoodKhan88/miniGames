@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { NAME_MAX, ROOM_CODE_LENGTH } from '../../shared/constants.ts';
 import type { Phase } from '../../shared/protocol.ts';
+import { goFullScreen, leaveFullScreen } from './fullScreen.ts';
 import { codeInUrl, createRoom, joinRoom, type NetState } from './net.ts';
 import { TitleFloor } from './TitleFloor.tsx';
 
@@ -17,6 +18,7 @@ export function Lobby({ net }: { net: NetState }) {
   const [code, setCode] = useState(invite);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(leaveFullScreen, []);
 
   async function go(where: Problem['where'], action: (name: string) => Promise<string | null>) {
     const trimmed = name.trim();
@@ -28,9 +30,12 @@ export function Lobby({ net }: { net: NetState }) {
     localStorage.setItem(NAME_KEY, trimmed);
     setBusy(true);
     setProblem(null);
+    // Has to happen during the tap itself, so it can't wait for the reply
+    if (matchMedia('(pointer: coarse)').matches) void goFullScreen();
     const error = await action(trimmed);
     // On success this screen is already gone
     if (error) {
+      leaveFullScreen();
       setProblem({ where: /name/i.test(error) ? 'name' : where, text: error });
       setBusy(false);
     }

@@ -11,6 +11,8 @@ export const PAINTS = [
 ] as const;
 
 export const FLOOR = '#f7f9fc';
+/** What lies beyond the edge of the floor */
+export const PRIMER = '#c3cddd';
 export const INK = '#1b2150';
 
 /** The colour of a floor tile: 0 is bare, otherwise player colour + 1 */
