@@ -33,12 +33,15 @@ export const MAX_ROOMS = 100;
 export const ROOM_CODE_LENGTH = 4;
 export const NAME_MAX = 16;
 
-export type Timings = { countdown: number; round: number; results: number; hold: number };
+/** `hold` is how long a dropped player's place is kept, which is longer during warm-up */
+export type Timings = { countdown: number; round: number; results: number; hold: number; warmupHold: number };
 export const TIMINGS: Timings = {
   countdown: seconds(3),
   round: seconds(60),
   results: seconds(8),
   hold: seconds(15),
+  // Phones pause the page when you switch apps, as you do to send someone the link
+  warmupHold: seconds(120),
 };
 
 // Chat

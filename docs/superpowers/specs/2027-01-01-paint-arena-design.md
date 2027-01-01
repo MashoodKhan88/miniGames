@@ -18,7 +18,6 @@ A personal project for trying something new: real-time multiplayer with WebSocke
 ## Non-goals (first version) **(call)**
 
 - Accounts, a database, or scores that survive a server restart
-- Touch controls (the page should still display properly on a phone)
 - Sound, bots, matchmaking, or more than one server process
 - A second mini-game
 
@@ -42,7 +41,7 @@ The user left game and approach to Claude ("your pick").
 
 - The floor is 48 x 27 tiles, with no walls inside. Players are round, about 1.6 tiles wide, and move at 9 tiles per second.
 - Moving paints the tiles under you, in a trail 2 or 3 tiles wide. (Adjusted while building: counting only tiles well inside the body gave trails 1 tile wide, which left the floor mostly bare.) Painting over someone else's tile takes it.
-- **Move:** WASD or arrow keys. **Dash:** Space, 2.5x speed for 0.2 s, 3 s cooldown.
+- **Move:** WASD or arrow keys, or a thumb pad on touchscreens (added after the first version). **Dash:** Space or the Dash button, 2.5x speed for 0.2 s, 3 s cooldown.
 - **Paint bombs:** one appears on a random tile every 5 s, at most 3 at once. Touching one paints a circle of radius 3 tiles in your colour.
 - Players pass through each other. This keeps movement prediction exact.
 - Score is your share of all floor tiles. The highest share after 60 s wins; a tie is a shared win.
@@ -60,7 +59,7 @@ The user left game and approach to Claude ("your pick").
 | Results | Final ranking shown, room standings updated | 8 s, then back to warm-up with a clear floor |
 
 - Joining mid-round puts you straight into the game.
-- **Lost connection or refresh:** your place, colour and paint are held for 15 s. A private token in `sessionStorage` reclaims them. After that, you leave the room and your tiles become unpainted.
+- **Lost connection or refresh:** your place, colour and paint are held for 15 s, or 2 minutes during warm-up, because phones pause the page when you switch apps to send someone the link. While the host is away, the longest-present connected player is host. A private token in `sessionStorage` reclaims them. After that, you leave the room and your tiles become unpainted.
 - A room is deleted when its last place is released.
 
 **Leaderboard:** live shares during a round, a ranking at the end, and room standings by rounds won, then by total share. Standings last as long as the room. **(call)**

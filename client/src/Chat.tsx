@@ -4,7 +4,7 @@ import type { ChatMessage } from '../../shared/protocol.ts';
 import { sendChat } from './net.ts';
 import { PAINTS } from './paints.ts';
 
-export function Chat({ messages }: { messages: ChatMessage[] }) {
+export function Chat({ messages, touch }: { messages: ChatMessage[]; touch: boolean }) {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -54,7 +54,8 @@ export function Chat({ messages }: { messages: ChatMessage[] }) {
       </ol>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <form onSubmit={submit}>
-        <input ref={input} value={text} maxLength={CHAT_MAX} placeholder="Press Enter to chat" aria-label="Message"
+        <input ref={input} value={text} maxLength={CHAT_MAX} placeholder={touch ? 'Say something' : 'Press Enter to chat'} aria-label="Message"
+          enterKeyHint="send"
           autoComplete="off" onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur(); }} />
       </form>

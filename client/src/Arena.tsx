@@ -2,14 +2,14 @@ import { useEffect, useRef } from 'react';
 import { TICK_MS } from '../../shared/constants.ts';
 import type { Input, RoomPlayer } from '../../shared/protocol.ts';
 import type { ArenaState } from './game/arenaState.ts';
-import { KeyState, keyBelongsToPage } from './game/input.ts';
+import { keyBelongsToPage, type KeyState } from './game/input.ts';
 import { Renderer } from './game/renderer.ts';
 import { sendInputs } from './net.ts';
 
-type Props = { arena: ArenaState; players: RoomPlayer[]; online: boolean };
+type Props = { arena: ArenaState; keys: KeyState; players: RoomPlayer[]; online: boolean };
 
-/** The canvas, the keyboard, and the loop that joins them. */
-export function Arena({ arena, players, online }: Props) {
+/** The canvas, the keyboard, and the loop that turns controls into movement. */
+export function Arena({ arena, keys, players, online }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Read by the loop, which shouldn't restart whenever these change
   const live = useRef({ names: new Map<string, string>(), online });
@@ -18,7 +18,6 @@ export function Arena({ arena, players, online }: Props) {
   useEffect(() => {
     const canvas = canvasRef.current!;
     const renderer = new Renderer(canvas);
-    const keys = new KeyState();
 
     const resize = new ResizeObserver(() => {
       canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
@@ -32,10 +31,12 @@ export function Arena({ arena, players, online }: Props) {
     };
     const onKeyUp = (e: KeyboardEvent) => keys.release(e.code);
     const letGo = () => keys.clear();
+    // Typing takes over the keyboard; pressing a button, such as Dash, does not
+    const onFocus = (e: FocusEvent) => { if (keyBelongsToPage(e.target, 'KeyW')) letGo(); };
     addEventListener('keydown', onKeyDown);
     addEventListener('keyup', onKeyUp);
     addEventListener('blur', letGo);
-    addEventListener('focusin', letGo);
+    addEventListener('focusin', onFocus);
 
     let last = performance.now();
     let owed = 0;
@@ -60,9 +61,9 @@ export function Arena({ arena, players, online }: Props) {
       removeEventListener('keydown', onKeyDown);
       removeEventListener('keyup', onKeyUp);
       removeEventListener('blur', letGo);
-      removeEventListener('focusin', letGo);
+      removeEventListener('focusin', onFocus);
     };
-  }, [arena]);
+  }, [arena, keys]);
 
   return <canvas ref={canvasRef} className="arena-canvas" role="img" aria-label="The arena floor" />;
 }

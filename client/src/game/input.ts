@@ -8,10 +8,13 @@ const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | 'dash'> = {
   Space: 'dash',
 };
 
-/** Which controls are held down. Uses key positions, so WASD works on any layout. */
+export type Direction = { dx: Axis; dy: Axis };
+
+/** What the player is pressing, on a keyboard or a touchscreen. Keys go by position, so WASD works on any layout. */
 export class KeyState {
   #held = new Set<string>();
   #dashTapped = false;
+  #stick: Direction = { dx: 0, dy: 0 };
 
   /** Returns whether the key is one the game uses. */
   press(code: string): boolean {
@@ -26,10 +29,20 @@ export class KeyState {
     this.#held.delete(code);
   }
 
+  /** Point the thumb pad. It stays that way until told otherwise. */
+  steer(direction: Direction): void {
+    this.#stick = direction;
+  }
+
+  tapDash(): void {
+    this.#dashTapped = true;
+  }
+
   /** Let go of everything. Without this, a key held while switching windows sticks. */
   clear(): void {
     this.#held.clear();
     this.#dashTapped = false;
+    this.#stick = { dx: 0, dy: 0 };
   }
 
   /** The controls for one tick. */
@@ -37,8 +50,21 @@ export class KeyState {
     const on = (action: string) => ([...this.#held].some((code) => KEYS[code] === action) ? 1 : 0);
     const dash = this.#dashTapped || on('dash') === 1;
     this.#dashTapped = false;
-    return { dx: (on('right') - on('left')) as Axis, dy: (on('down') - on('up')) as Axis, dash };
+    const dx = (on('right') - on('left')) as Axis;
+    const dy = (on('down') - on('up')) as Axis;
+    return dx === 0 && dy === 0 ? { ...this.#stick, dash } : { dx, dy, dash };
   }
+}
+
+/** Thumb movements smaller than this, in pixels, are ignored */
+const DEAD_ZONE = 10;
+
+/** The nearest of the eight directions to where a thumb is, measured from the stick's middle. */
+export function stickDirection(x: number, y: number): Direction {
+  if (Math.hypot(x, y) < DEAD_ZONE) return { dx: 0, dy: 0 };
+  const angle = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * (Math.PI / 4);
+  // Adding 0 turns JavaScript's negative zero into an ordinary one
+  return { dx: (Math.round(Math.cos(angle)) + 0) as Axis, dy: (Math.round(Math.sin(angle)) + 0) as Axis };
 }
 
 /** Whether a key press is meant for whatever has focus rather than for the game. */

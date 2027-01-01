@@ -43,7 +43,7 @@ export class Room {
   #send: Send;
   #timings: Timings;
 
-  /** In order of arrival, so the first is always the host */
+  /** In order of arrival */
   #members: Member[] = [];
   #phase: Phase = 'warmup';
   #phaseLeft: number | null = null;
@@ -108,7 +108,7 @@ export class Room {
   disconnect(playerId: string): void {
     const member = this.#member(playerId);
     if (!member) return;
-    member.holdLeft = this.#timings.hold;
+    member.holdLeft = this.#phase === 'warmup' ? this.#timings.warmupHold : this.#timings.hold;
     this.#announce();
   }
 
@@ -125,10 +125,13 @@ export class Room {
 
   /** Returns why the game can't start, or null if it has. */
   start(playerId: string): string | null {
-    if (playerId !== this.#members[0]?.id) return 'Only the host can start the game.';
+    if (playerId !== this.#host?.id) return 'Only the host can start the game.';
     if (this.#phase !== 'warmup') return 'The game has already started.';
     const here = this.#members.filter((m) => m.holdLeft === null).length;
     if (here < MIN_PLAYERS) return 'You need at least one more player to start.';
+    for (const member of this.#members) {
+      if (member.holdLeft !== null) member.holdLeft = Math.min(member.holdLeft, this.#timings.hold);
+    }
     this.#enter('countdown');
     return null;
   }
@@ -207,7 +210,7 @@ export class Room {
   state(): RoomState {
     return {
       code: this.code,
-      hostId: this.#members[0]?.id ?? '',
+      hostId: this.#host?.id ?? '',
       phase: this.#phase,
       msLeft: this.#phaseLeft === null ? null : this.#phaseLeft * TICK_MS,
       players: this.#members.map(({ id, name, color, holdLeft }) => ({
@@ -223,7 +226,7 @@ export class Room {
   summary(): RoomSummary {
     return {
       code: this.code,
-      host: this.#members[0]?.name ?? '',
+      host: this.#host?.name ?? '',
       players: this.size,
       max: MAX_PLAYERS,
       phase: this.#phase,
@@ -238,6 +241,11 @@ export class Room {
     const message = { id: this.#nextChatId++, from, text };
     this.#chat = [...this.#chat, message].slice(-CHAT_HISTORY);
     this.#send.all('chat', message);
+  }
+
+  /** Whoever has been here longest and is connected, so a room is never stuck waiting */
+  get #host(): Member | undefined {
+    return this.#members.find((m) => m.holdLeft === null) ?? this.#members[0];
   }
 
   #member(id: string): Member | undefined {

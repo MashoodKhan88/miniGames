@@ -20,11 +20,13 @@ Open http://localhost:3000, type a name and create a room. To try it alone, open
 
 **Over the internet:** see [Hosting](#hosting).
 
-| Control | Keys |
-|---|---|
-| Move | W A S D or arrow keys |
-| Dash (3 second recharge, shown by your ring) | Space |
-| Chat | Enter to type, Enter to send, Esc to go back |
+| Control | Keyboard | Touchscreen |
+|---|---|---|
+| Move | W A S D or arrow keys | Drag on the pad |
+| Dash (3 second recharge, shown by your ring) | Space | Dash button |
+| Chat | Enter to type, Enter to send, Esc to go back | Tap the message box |
+
+On a phone, turn it sideways for a bigger arena.
 
 ## Work on it
 

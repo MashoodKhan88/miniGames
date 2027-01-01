@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KeyState, keyBelongsToPage } from '../client/src/game/input.ts';
+import { KeyState, keyBelongsToPage, stickDirection } from '../client/src/game/input.ts';
 
 const still = { dx: 0, dy: 0, dash: false };
 
@@ -55,4 +55,34 @@ test('typing never controls the game', () => {
   }
   assert.equal(keyBelongsToPage(el('BUTTON'), 'Space'), true, 'Space presses a focused button');
   assert.equal(keyBelongsToPage(el('BUTTON'), 'KeyW'), false);
+});
+
+test('the thumb pad steers in the nearest of eight directions', () => {
+  const cases: [number, number, number, number][] = [
+    [40, 0, 1, 0], [40, 12, 1, 0], [30, 30, 1, 1], [0, 40, 0, 1], [-30, 25, -1, 1],
+    [-40, 0, -1, 0], [-28, -30, -1, -1], [3, -40, 0, -1], [30, -30, 1, -1],
+  ];
+  for (const [x, y, dx, dy] of cases) assert.deepEqual(stickDirection(x, y), { dx, dy }, `${x},${y}`);
+});
+
+test('a thumb resting on the pad does not move you', () => {
+  assert.deepEqual(stickDirection(0, 0), { dx: 0, dy: 0 });
+  assert.deepEqual(stickDirection(5, -5), { dx: 0, dy: 0 });
+});
+
+test('the pad and Dash button work together, and dash happens once per tap', () => {
+  const keys = new KeyState();
+  keys.steer({ dx: 1, dy: -1 });
+  keys.tapDash();
+  assert.deepEqual(keys.read(), { dx: 1, dy: -1, dash: true });
+  assert.deepEqual(keys.read(), { dx: 1, dy: -1, dash: false });
+  keys.steer({ dx: 0, dy: 0 });
+  assert.deepEqual(keys.read(), still);
+});
+
+test('clearing also lets go of the pad', () => {
+  const keys = new KeyState();
+  keys.steer({ dx: 1, dy: 0 });
+  keys.clear();
+  assert.deepEqual(keys.read(), still);
 });

@@ -13,7 +13,7 @@ const open: Player[] = [];
 before(async () => {
   app = await createApp({
     port: 0, host: '127.0.0.1', mode: 'test',
-    timings: { countdown: 3, round: 45, results: 30, hold: 30 },
+    timings: { countdown: 3, round: 45, results: 30, hold: 30, warmupHold: 30 },
   });
 });
 after(async () => {

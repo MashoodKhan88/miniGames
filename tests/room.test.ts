@@ -104,8 +104,9 @@ test('a dropped player gets their place back within 15 seconds', () => {
   assert.ok(sam);
 });
 
-test('after 15 seconds the place is gone', () => {
+test('during a game, the place is gone after 15 seconds', () => {
   const { room, players: [mia] } = setup(['Mia', 'Sam']);
+  room.start(mia!.playerId);
   room.disconnect(mia!.playerId);
   ticks(room, 450);
   assert.equal(room.size, 1);
@@ -113,8 +114,35 @@ test('after 15 seconds the place is gone', () => {
   assert.equal(room.resume('made up').ok, false);
 });
 
+test('during warm-up a place is held for 2 minutes, long enough to go and send the link', () => {
+  const { room, players: [mia] } = setup(['Mia']);
+  room.disconnect(mia!.playerId);
+  ticks(room, 3599);
+  assert.equal(room.size, 1);
+  ticks(room, 1);
+  assert.equal(room.size, 0);
+});
+
+test('starting a game cuts a long warm-up hold down to 15 seconds', () => {
+  const { room, players: [, , lee] } = setup(['Mia', 'Sam', 'Lee']);
+  room.disconnect(lee!.playerId);
+  assert.equal(room.start(room.state().hostId), null);
+  ticks(room, 450);
+  assert.equal(room.size, 2);
+});
+
+test('while the host is away someone else can start, and the host gets the role back', () => {
+  const { room, players: [mia, sam] } = setup(['Mia', 'Sam', 'Lee']);
+  room.disconnect(mia!.playerId);
+  assert.equal(room.state().hostId, sam!.playerId);
+  must(room.resume(mia!.token));
+  assert.equal(room.state().hostId, mia!.playerId);
+  room.disconnect(mia!.playerId);
+  assert.equal(room.start(sam!.playerId), null);
+});
+
 test('standings count rounds won, then total share', () => {
-  const fast = { countdown: 1, round: 30, results: 1, hold: 450 };
+  const fast = { countdown: 1, round: 30, results: 1, hold: 450, warmupHold: 450 };
   const { room, players: [mia, sam] } = setup(['Mia', 'Sam'], fast);
   let seq = 0;
   for (let round = 0; round < 2; round++) {
@@ -139,7 +167,7 @@ test('standings count rounds won, then total share', () => {
 });
 
 test('a tie is a win for both', () => {
-  const fast = { countdown: 1, round: 5, results: 1, hold: 450 };
+  const fast = { countdown: 1, round: 5, results: 1, hold: 450, warmupHold: 450 };
   const { room, players: [mia] } = setup(['Mia', 'Sam'], fast);
   room.start(mia!.playerId);
   ticks(room, 6);
@@ -189,7 +217,7 @@ test('a room is removed once its last place is released', () => {
   assert.match(room.code, /^[A-Z]{4}$/);
   const mia = must(room.join('Mia'));
   room.disconnect(mia.playerId);
-  for (let i = 0; i < 449; i++) rooms.tick();
+  for (let i = 0; i < 3599; i++) rooms.tick();
   assert.equal(rooms.get(room.code), room);
   rooms.tick();
   assert.equal(rooms.get(room.code), undefined);
