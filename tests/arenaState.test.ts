@@ -1,0 +1,162 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ArenaState } from '../client/src/game/arenaState.ts';
+import { PaintArena } from '../server/games/paintArena.ts';
+import { GRID_W, TICK_MS } from '../shared/constants.ts';
+import type { Axis, GameTick, Input } from '../shared/protocol.ts';
+
+function setup() {
+  const game = new PaintArena();
+  game.addPlayer('me', 0);
+  game.addPlayer('other', 1);
+  game.reset();
+  game.changes();
+  const state = new ArenaState('me');
+  state.applySnapshot(game.snapshot(), 0);
+  return { game, state };
+}
+const find = (state: ArenaState, id: string, now: number, alpha = 1) =>
+  state.view(now, alpha).find((p) => p.id === id)!;
+const pos = (p: { x: number; y: number }) => ({ x: p.x, y: p.y });
+
+test('with lag both ways, prediction lands exactly where the server does', () => {
+  const { game, state } = setup();
+  const LAG = 5;
+  const toServer: Input[] = [];
+  const toClient: GameTick[] = [];
+  const predicted = new Map<number, object>();
+  let checked = 0;
+
+  for (let i = 0; i < 300; i++) {
+    const dx = ([1, 0, -1, -1] as Axis[])[Math.floor(i / 17) % 4]!;
+    const dy = ([0, 1, -1] as Axis[])[Math.floor(i / 23) % 3]!;
+    const input = state.step(dx, dy, i % 40 === 0);
+    toServer.push(input);
+    predicted.set(input.seq, pos(find(state, 'me', i * TICK_MS)));
+
+    if (i >= LAG) game.input('me', [toServer[i - LAG]!]);
+    game.tick();
+    toClient.push(game.changes());
+
+    if (i >= LAG) {
+      const before = pos(find(state, 'me', i * TICK_MS));
+      const tick = toClient[i - LAG]!;
+      state.applyTick(tick, i * TICK_MS);
+      assert.deepEqual(pos(find(state, 'me', i * TICK_MS)), before, 'a correct prediction is not disturbed');
+      const frame = tick.players.find((p) => p.id === 'me')!;
+      if (frame.lastSeq > 0) {
+        assert.deepEqual(pos(frame), predicted.get(frame.lastSeq));
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 250);
+});
+
+test('when the server disagrees, the server wins without a visible jump', () => {
+  const { game, state } = setup();
+  const before = pos(find(state, 'me', 0));
+  game.tick();
+  const tick = game.changes();
+  const frame = tick.players.find((p) => p.id === 'me')!;
+  frame.x = before.x - 1;
+  state.applyTick(tick, 0);
+  assert.ok(Math.abs(find(state, 'me', 0).x - before.x) < 1e-9, 'still drawn where it was');
+  for (let i = 0; i < 30; i++) state.step(0, 0, false);
+  assert.ok(Math.abs(find(state, 'me', 0).x - frame.x) < 0.01, 'has eased to the server position');
+});
+
+test('your own movement is drawn smoothly between ticks', () => {
+  const { state } = setup();
+  const start = find(state, 'me', 0).x;
+  state.step(-1, 0, false);
+  const half = find(state, 'me', 0, 0.5).x;
+  const end = find(state, 'me', 0, 1).x;
+  assert.ok(Math.abs(half - (start + end) / 2) < 1e-9);
+  assert.ok(end < start);
+});
+
+test('nobody moves while the game is frozen', () => {
+  const { game, state } = setup();
+  game.setFrozen(true);
+  state.applySnapshot(game.snapshot(), 0);
+  const before = pos(find(state, 'me', 0));
+  state.step(1, 0, true);
+  assert.deepEqual(pos(find(state, 'me', 0)), before);
+});
+
+test('other players are drawn between two known positions', () => {
+  const { game, state } = setup();
+  const xs: number[] = [];
+  for (let i = 1; i <= 10; i++) {
+    game.input('other', [{ seq: i, dx: 1, dy: 0, dash: false }]);
+    game.tick();
+    const tick = game.changes();
+    xs.push(tick.players.find((p) => p.id === 'other')!.x);
+    state.applyTick(tick, i * TICK_MS);
+  }
+  // Drawn 100 ms (3 ticks) behind tick 10, plus half a tick
+  const x = find(state, 'other', 10.5 * TICK_MS).x;
+  assert.ok(Math.abs(x - (xs[6]! + xs[7]!) / 2) < 1e-6, `${x}`);
+  // With no news, they wait at the last known position rather than run on
+  assert.equal(find(state, 'other', 60 * TICK_MS).x, xs[9]);
+});
+
+test('a snapshot moves everyone at once instead of sliding them', () => {
+  const { game, state } = setup();
+  for (let i = 1; i <= 30; i++) {
+    game.input('other', [{ seq: i, dx: 1, dy: 0, dash: false }]);
+    game.tick();
+    state.applyTick(game.changes(), i * TICK_MS);
+  }
+  game.reset();
+  const s = game.snapshot();
+  state.applySnapshot(s, 30 * TICK_MS);
+  assert.equal(find(state, 'other', 30 * TICK_MS).x, s.players.find((p) => p.id === 'other')!.x);
+});
+
+test('the floor follows tile changes and lists what to redraw', () => {
+  const { game, state } = setup();
+  assert.equal(state.takeDirtyTiles(), 'all');
+  game.tick();
+  const tick = game.changes();
+  state.applyTick(tick, 0);
+  assert.deepEqual([...state.floor], game.snapshot().floor);
+  const dirty = state.takeDirtyTiles();
+  assert.equal(dirty.length, tick.tiles.length / 2);
+  assert.deepEqual(state.takeDirtyTiles(), []);
+  assert.equal(state.floor.length % GRID_W, 0);
+});
+
+test('players who leave are no longer drawn', () => {
+  const { game, state } = setup();
+  game.removePlayer('other');
+  game.tick();
+  state.applyTick(game.changes(), 0);
+  assert.deepEqual(state.view(0, 1).map((p) => p.id), ['me']);
+});
+
+test('after a refresh, input numbers carry on from what the server has seen', () => {
+  const { game } = setup();
+  game.input('me', [{ seq: 500, dx: 1, dy: 0, dash: false }]);
+  game.tick();
+  const fresh = new ArenaState('me');
+  fresh.applySnapshot(game.snapshot(), 0);
+  assert.equal(fresh.step(1, 0, false).seq, 501);
+});
+
+test('old inputs landing late after a reconnect do not leave you stuck', () => {
+  const { game } = setup();
+  const fresh = new ArenaState('me');
+  fresh.applySnapshot(game.snapshot(), 0);
+  // Sent before the connection dropped, arriving after the snapshot was taken
+  game.input('me', [{ seq: 900, dx: 0, dy: 0, dash: false }]);
+  const start = find(fresh, 'me', 0).x;
+  for (let i = 0; i < 20; i++) {
+    game.input('me', [fresh.step(-1, 0, false)]);
+    game.tick();
+    fresh.applyTick(game.changes(), i * TICK_MS);
+  }
+  const server = game.snapshot().players.find((p) => p.id === 'me')!;
+  assert.ok(start - server.x > 5, `only moved ${(start - server.x).toFixed(1)} tiles`);
+});

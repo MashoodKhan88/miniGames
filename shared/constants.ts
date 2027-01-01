@@ -1,0 +1,52 @@
+// Every number that shapes the game. Times are in ticks (30 per second)
+// so the server, the browser and the tests all count the same way.
+
+export const TICK_RATE = 30;
+export const TICK_MS = 1000 / TICK_RATE;
+export const seconds = (s: number): number => Math.round(s * TICK_RATE);
+
+// Floor, in tiles
+export const GRID_W = 48;
+export const GRID_H = 27;
+
+// Movement, in tiles and tiles per second
+export const PLAYER_RADIUS = 0.8;
+/** Tiles are painted when their centre is this close, which makes trails 2 or 3 tiles wide */
+export const PAINT_RADIUS = 1.05;
+export const PLAYER_SPEED = 9;
+export const DASH_MULTIPLIER = 2.5;
+export const DASH_TICKS = seconds(0.2);
+export const DASH_COOLDOWN_TICKS = seconds(3);
+
+// Paint bombs
+export const BOMB_RADIUS = 3;
+export const BOMB_INTERVAL_TICKS = seconds(5);
+export const MAX_BOMBS = 3;
+
+// How many ticks' worth of late inputs a player may catch up on at once
+export const INPUT_ALLOWANCE = 10;
+
+// Rooms
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 8;
+export const MAX_ROOMS = 100;
+export const ROOM_CODE_LENGTH = 4;
+export const NAME_MAX = 16;
+
+export type Timings = { countdown: number; round: number; results: number; hold: number };
+export const TIMINGS: Timings = {
+  countdown: seconds(3),
+  round: seconds(60),
+  results: seconds(8),
+  hold: seconds(15),
+};
+
+// Chat
+export const CHAT_MAX = 200;
+export const CHAT_HISTORY = 50;
+export const CHAT_BURST = 5;
+export const CHAT_WINDOW_TICKS = seconds(5);
+
+// How far in the past other players are drawn, so there is always a known
+// position on either side to move smoothly between
+export const INTERPOLATION_MS = 100;

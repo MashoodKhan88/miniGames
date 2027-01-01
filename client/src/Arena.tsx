@@ -1,0 +1,68 @@
+import { useEffect, useRef } from 'react';
+import { TICK_MS } from '../../shared/constants.ts';
+import type { Input, RoomPlayer } from '../../shared/protocol.ts';
+import type { ArenaState } from './game/arenaState.ts';
+import { KeyState, keyBelongsToPage } from './game/input.ts';
+import { Renderer } from './game/renderer.ts';
+import { sendInputs } from './net.ts';
+
+type Props = { arena: ArenaState; players: RoomPlayer[]; online: boolean };
+
+/** The canvas, the keyboard, and the loop that joins them. */
+export function Arena({ arena, players, online }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Read by the loop, which shouldn't restart whenever these change
+  const live = useRef({ names: new Map<string, string>(), online });
+  live.current = { names: new Map(players.map((p) => [p.id, p.name])), online };
+
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const renderer = new Renderer(canvas);
+    const keys = new KeyState();
+
+    const resize = new ResizeObserver(() => {
+      canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
+      canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+    });
+    resize.observe(canvas);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || keyBelongsToPage(e.target, e.code)) return;
+      if (keys.press(e.code)) e.preventDefault();
+    };
+    const onKeyUp = (e: KeyboardEvent) => keys.release(e.code);
+    const letGo = () => keys.clear();
+    addEventListener('keydown', onKeyDown);
+    addEventListener('keyup', onKeyUp);
+    addEventListener('blur', letGo);
+    addEventListener('focusin', letGo);
+
+    let last = performance.now();
+    let owed = 0;
+    let request = requestAnimationFrame(function frame(now) {
+      // rAF hands out the frame's start time, which can be just before `last`
+      owed = Math.min(owed + Math.max(0, now - last), 250);
+      last = now;
+      const inputs: Input[] = [];
+      for (; owed >= TICK_MS; owed -= TICK_MS) {
+        if (!live.current.online) continue;
+        const { dx, dy, dash } = keys.read();
+        inputs.push(arena.step(dx, dy, dash));
+      }
+      if (inputs.length > 0) sendInputs(inputs);
+      renderer.draw(arena, live.current.names, performance.now(), owed / TICK_MS);
+      request = requestAnimationFrame(frame);
+    });
+
+    return () => {
+      cancelAnimationFrame(request);
+      resize.disconnect();
+      removeEventListener('keydown', onKeyDown);
+      removeEventListener('keyup', onKeyUp);
+      removeEventListener('blur', letGo);
+      removeEventListener('focusin', letGo);
+    };
+  }, [arena]);
+
+  return <canvas ref={canvasRef} className="arena-canvas" role="img" aria-label="The arena floor" />;
+}

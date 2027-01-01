@@ -1,0 +1,182 @@
+import { GRID_H, GRID_W, INTERPOLATION_MS, TICK_MS } from '../../../shared/constants.ts';
+import { createMover, stepMover } from '../../../shared/movement.ts';
+import type {
+  Axis, Bomb, Burst, GameSnapshot, GameTick, Input, Mover, PlayerFrame,
+} from '../../../shared/protocol.ts';
+
+export type PlayerView = {
+  id: string; color: number; x: number; y: number; fx: number; fy: number;
+  dashing: boolean; cooldown: number;
+};
+
+type Remote = { color: number; path: { time: number; frame: PlayerFrame }[] };
+
+/** Corrections larger than this are shown at once; smaller ones are eased in */
+const MAX_EASED_TILES = 3;
+/** How much of a correction is left after each tick */
+const EASE_PER_TICK = 0.8;
+
+/**
+ * The browser's picture of the game.
+ *
+ * News from the server is always a little old. Two tricks hide that:
+ *
+ * - Your own player is predicted. Each input is applied here at once and kept
+ *   in `pending` until the server says it has applied it too. Whenever the
+ *   server reports, we start from its position and re-apply what is pending.
+ * - Everyone else is drawn 100 ms in the past, where we know both the position
+ *   before and the position after, and can move smoothly between them.
+ */
+export class ArenaState {
+  readonly selfId: string;
+  floor = new Uint8Array(GRID_W * GRID_H);
+  bombs: Bomb[] = [];
+
+  #me: Mover = createMover(0, 0);
+  #myColor: number | null = null;
+  /** Where we were one tick ago, for drawing between ticks */
+  #previous = { x: 0, y: 0 };
+  /** The part of a correction not yet shown */
+  #offset = { x: 0, y: 0 };
+  #pending: Input[] = [];
+  #seq = 0;
+  #frozen = true;
+
+  #remotes = new Map<string, Remote>();
+  /** Local time minus server time, as best we can tell */
+  #clockOffset: number | null = null;
+
+  #dirty: Set<number> | 'all' = 'all';
+  #bursts: Burst[] = [];
+
+  constructor(selfId: string) {
+    this.selfId = selfId;
+  }
+
+  applySnapshot(s: GameSnapshot, now: number): void {
+    this.floor = Uint8Array.from(s.floor);
+    this.#dirty = 'all';
+    this.bombs = s.bombs;
+    this.#bursts = [];
+    this.#frozen = s.frozen;
+    this.#remotes.clear();
+    this.#clockOffset = null;
+    this.#applyFrames(s.players, s.tick, now);
+    this.#offset = { x: 0, y: 0 };
+    this.#previous = { x: this.#me.x, y: this.#me.y };
+  }
+
+  applyTick(t: GameTick, now: number): void {
+    for (let i = 0; i < t.tiles.length; i += 2) {
+      this.floor[t.tiles[i]!] = t.tiles[i + 1]!;
+      if (this.#dirty !== 'all') this.#dirty.add(t.tiles[i]!);
+    }
+    if (t.bombs) this.bombs = t.bombs;
+    if (t.bursts) this.#bursts.push(...t.bursts);
+    this.#frozen = t.frozen;
+    this.#applyFrames(t.players, t.tick, now);
+  }
+
+  /** Applies one tick of controls here and returns the message to send. */
+  step(dx: Axis, dy: Axis, dash: boolean): Input {
+    const input: Input = { seq: ++this.#seq, dx, dy, dash };
+    this.#previous = { x: this.#me.x, y: this.#me.y };
+    if (!this.#frozen) stepMover(this.#me, input);
+    this.#pending.push(input);
+    this.#offset.x *= EASE_PER_TICK;
+    this.#offset.y *= EASE_PER_TICK;
+    return input;
+  }
+
+  /** Where to draw everyone. `alpha` is how far we are from the last tick to the next. */
+  view(now: number, alpha: number): PlayerView[] {
+    const views: PlayerView[] = [];
+    const time = now - (this.#clockOffset ?? 0) - INTERPOLATION_MS;
+    for (const [id, remote] of this.#remotes) {
+      const { x, y, frame } = pointOnPath(remote.path, time);
+      views.push(toView(id, remote.color, x, y, frame));
+    }
+    if (this.#myColor !== null) {
+      const x = mix(this.#previous.x, this.#me.x, alpha) + this.#offset.x;
+      const y = mix(this.#previous.y, this.#me.y, alpha) + this.#offset.y;
+      views.push(toView(this.selfId, this.#myColor, x, y, this.#me));
+    }
+    return views;
+  }
+
+  /** Tiles that changed since this was last called, or 'all' after a snapshot. */
+  takeDirtyTiles(): number[] | 'all' {
+    const dirty = this.#dirty;
+    this.#dirty = new Set();
+    return dirty === 'all' ? 'all' : [...dirty];
+  }
+
+  takeBursts(): Burst[] {
+    return this.#bursts.splice(0);
+  }
+
+  #applyFrames(frames: PlayerFrame[], tick: number, now: number): void {
+    const time = tick * TICK_MS;
+    this.#syncClock(now - time);
+
+    const present = new Set(frames.map((f) => f.id));
+    for (const id of this.#remotes.keys()) if (!present.has(id)) this.#remotes.delete(id);
+    if (!present.has(this.selfId)) this.#myColor = null;
+
+    for (const frame of frames) {
+      if (frame.id === this.selfId) {
+        this.#myColor = frame.color;
+        this.#reconcile(frame);
+        continue;
+      }
+      const remote = this.#remotes.get(frame.id) ?? { color: frame.color, path: [] };
+      remote.path.push({ time, frame });
+      if (remote.path.length > 30) remote.path.shift();
+      this.#remotes.set(frame.id, remote);
+    }
+  }
+
+  #reconcile(frame: PlayerFrame): void {
+    // After a refresh or reconnect the server may have seen higher numbers than
+    // we have used. Carry on from there, or it would ignore us as out of date.
+    this.#seq = Math.max(this.#seq, frame.lastSeq);
+    this.#pending = this.#pending.filter((input) => input.seq > frame.lastSeq);
+    const { x, y, fx, fy, dashTicks, cooldown } = frame;
+    const corrected: Mover = { x, y, fx, fy, dashTicks, cooldown };
+    if (!this.#frozen) for (const input of this.#pending) stepMover(corrected, input);
+
+    const dx = this.#me.x - corrected.x;
+    const dy = this.#me.y - corrected.y;
+    this.#me = corrected;
+    if (dx === 0 && dy === 0) return;
+    this.#previous.x -= dx;
+    this.#previous.y -= dy;
+    this.#offset.x += dx;
+    this.#offset.y += dy;
+    if (Math.hypot(this.#offset.x, this.#offset.y) > MAX_EASED_TILES) this.#offset = { x: 0, y: 0 };
+  }
+
+  /**
+   * The quickest message to arrive gives the truest clock reading, so move to
+   * a lower offset at once. Drift upwards slowly in case the route got slower.
+   */
+  #syncClock(offset: number): void {
+    if (this.#clockOffset === null || offset < this.#clockOffset) this.#clockOffset = offset;
+    else this.#clockOffset += (offset - this.#clockOffset) * 0.01;
+  }
+}
+
+function pointOnPath(path: Remote['path'], time: number): { x: number; y: number; frame: PlayerFrame } {
+  const next = path.findIndex((p) => p.time > time);
+  const { frame } = path[next === -1 ? path.length - 1 : next]!;
+  if (next <= 0) return { x: frame.x, y: frame.y, frame };
+  const from = path[next - 1]!;
+  const t = (time - from.time) / (path[next]!.time - from.time);
+  return { x: mix(from.frame.x, frame.x, t), y: mix(from.frame.y, frame.y, t), frame };
+}
+
+function toView(id: string, color: number, x: number, y: number, m: Mover): PlayerView {
+  return { id, color, x, y, fx: m.fx, fy: m.fy, dashing: m.dashTicks > 0, cooldown: m.cooldown };
+}
+
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;

@@ -1,0 +1,145 @@
+# Paint Arena: design
+
+Status: approved 2027-01-01, built
+
+Items marked **(call)** were decided by Claude, not requested. Change any of them.
+
+## Intent
+
+A personal project for trying something new: real-time multiplayer with WebSockets. It should be fun to play with a friend and interesting to read and build. From the brief: React, Node.js, Socket.IO and Canvas; lobby and rooms; live movement and actions; scoring and a leaderboard; room chat; code that helps others learn how real-time games work.
+
+## Goals
+
+- Opening the page to moving around a room takes about 10 seconds: type a name, click once. **(call)**
+- Every player sees the same floor and the same scores.
+- Your own character responds instantly, even with 100-150 ms of lag.
+- A second mini-game can be added without changing rooms, chat or the lobby.
+
+## Non-goals (first version) **(call)**
+
+- Accounts, a database, or scores that survive a server restart
+- Touch controls (the page should still display properly on a phone)
+- Sound, bots, matchmaking, or more than one server process
+- A second mini-game
+
+## Anti-goals
+
+- Several thin games instead of one good one
+- A framework that hides the real-time part
+- Movement that feels laggy or rubber-bands on a normal connection
+
+## Approaches considered
+
+| Approach | Trade-off |
+|---|---|
+| **Server runs the game, browsers predict their own movement (picked)** | More work, but one true floor and score, and no easy cheating |
+| Browsers report positions, server relays | Least code, but players can disagree about who owns a tile |
+| Multiplayer framework (Colyseus) | Rooms and syncing for free, but replaces Socket.IO and hides what this project is for |
+
+The user left game and approach to Claude ("your pick").
+
+## How it plays **(call)**
+
+- The floor is 48 x 27 tiles, with no walls inside. Players are round, about 1.6 tiles wide, and move at 9 tiles per second.
+- Moving paints the tiles under you, in a trail 2 or 3 tiles wide. (Adjusted while building: counting only tiles well inside the body gave trails 1 tile wide, which left the floor mostly bare.) Painting over someone else's tile takes it.
+- **Move:** WASD or arrow keys. **Dash:** Space, 2.5x speed for 0.2 s, 3 s cooldown.
+- **Paint bombs:** one appears on a random tile every 5 s, at most 3 at once. Touching one paints a circle of radius 3 tiles in your colour.
+- Players pass through each other. This keeps movement prediction exact.
+- Score is your share of all floor tiles. The highest share after 60 s wins; a tie is a shared win.
+
+## Rooms
+
+- 2 to 8 players, with a 4-letter code. Rooms are listed live in the lobby. Join from the list, by code, or through a `?room=CODE` link. **(call)**
+- The creator is host. If the host leaves, the longest-present player becomes host.
+
+| Phase | What happens | Ends when |
+|---|---|---|
+| Warm-up | Everyone can move and paint freely; nothing counts | Host presses Start (needs 2 players) |
+| Countdown | Floor cleared, players placed evenly apart, no movement | 3 s |
+| Round | The game | 60 s |
+| Results | Final ranking shown, room standings updated | 8 s, then back to warm-up with a clear floor |
+
+- Joining mid-round puts you straight into the game.
+- **Lost connection or refresh:** your place, colour and paint are held for 15 s. A private token in `sessionStorage` reclaims them. After that, you leave the room and your tiles become unpainted.
+- A room is deleted when its last place is released.
+
+**Leaderboard:** live shares during a round, a ranking at the end, and room standings by rounds won, then by total share. Standings last as long as the room. **(call)**
+
+**Chat:** up to 200 characters, 5 messages per 5 s per player, last 50 messages shown to people who join, always rendered as plain text. Enter focuses chat and Esc returns to the game. Movement keys do nothing while typing. Joins and leaves appear as system lines.
+
+**Names:** 1 to 16 characters, remembered in `localStorage`. A duplicate name in a room gets a number added.
+
+## Screens
+
+Lobby:
+
+```
+ PAINT ARENA
+ Your name [ Mia          ]     Have a code? [ ____ ] [Join]
+
+ Open rooms                                    [Create room]
+   KTVB   Sam's room     3/8   round on        [Join]
+   WQPL   Lee's room     1/8   warming up      [Join]
+```
+
+Room:
+
+```
+ KTVB  [Copy link]      0:42
+ ┌────────────────────────┐   Mia   38%
+ │▓▓▓▓▓▓░░░░░░░           │   Sam   27%
+ │▓▓▓●▓▓░░░░░ *           │   ──────────
+ │  ▓▓▓▓░░░●░░░           │   Sam: nooo
+ │      ░░░░░             │   Mia: mine now
+ └────────────────────────┘   [say something]
+```
+
+The floor is pale and the paint is strong and saturated, so the players' colours are the loudest thing on screen. Names are drawn above characters so colour is never the only way to tell players apart. **(call)**
+
+## How it's built
+
+One package, written in TypeScript. Node 26 runs the server's TypeScript directly, and Vite builds the client. **(call)**
+
+| Part | Responsibility |
+|---|---|
+| `shared/` | Message types, constants, and the movement step used by both sides |
+| `server/` | Socket.IO wiring, lobby, rooms (people, host, phases, chat, standings) |
+| `server/games/` | One module per mini-game behind a common interface |
+| `client/` | React for lobby, chat and scores; canvas renderer for the arena |
+
+**Mini-game interface:** add or remove a player, accept an input, advance one tick, give a full snapshot, give changes since the last tick, give scores. Rooms know nothing about paint. Game modules know nothing about sockets, so the rules can be tested without a network.
+
+**Live loop**
+
+1. The server advances each active room 30 times a second.
+2. The client runs the same 30-per-second step, applies its own input at once, and sends it numbered.
+3. The server applies inputs in order. Over time it never applies more inputs than ticks have passed, plus a small allowance for uneven delivery, so sending faster doesn't make you faster.
+4. Every tick it broadcasts positions, each player's last applied input number, changed tiles, and bomb changes.
+5. The client takes the server's position for itself and replays inputs not yet applied. Other players are drawn about 100 ms in the past, smoothly between known positions.
+6. The full floor is sent on join, on reconnect and at the start of each phase. Socket.IO delivers in order, so tile changes can't drift.
+
+Your own paint is drawn when the server confirms it, since your character covers the delay. The order in which players are processed rotates each tick, so nobody always wins contested tiles.
+
+Live positions stay out of React state. The canvas reads them directly, and React re-renders only for things like scores (a few times a second), chat and phase changes.
+
+**Running it:** in development, one command starts both the server and Vite. In production, one Node process serves the built client and the live connection on one port, so it can go on any host that keeps a Node process running.
+
+## Errors and bad input
+
+- The server validates every message and ignores malformed ones. One bad message must never stop a room or the process.
+- Room full, unknown code and invalid name each give a plain message next to the control that caused it.
+- While disconnected, the game shows "Reconnecting..." and rejoins by itself. If the place has expired, it returns to the lobby and says why.
+- Limits: 100 rooms per server.
+
+## Testing
+
+- **Game rules:** movement, edges, dash cooldown, painting, stealing, bombs, scoring, ties.
+- **Rooms:** phases, host handover, full rooms, holding and releasing a place, standings, chat limits.
+- **End to end:** real Socket.IO clients join, play a shortened round, and agree on the floor and scores.
+- **By hand:** two browser windows, including one with added lag.
+
+## Left to the builder
+
+File layout within each folder, exact colours and type, message names, easing and paint effects, and the size of the input allowance.
+
+The README explains how to run it, how the live loop works, and how to add a mini-game. Publishing it as open source later needs a licence, which is the owner's choice.

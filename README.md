@@ -1,0 +1,86 @@
+# Paint Arena
+
+A real-time multiplayer game for 2 to 8 people. Everyone runs around the same floor leaving a trail of their colour, and painting over someone else's tiles takes them. Whoever owns the most floor after 60 seconds wins.
+
+Built with React, Node.js, Socket.IO and the Canvas API, and written to be read: if you want to see how a real-time game works underneath, start with [How it works](#how-it-works).
+
+## Play
+
+You need [Node.js](https://nodejs.org) 24 or newer.
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Open http://localhost:3000, type a name and create a room. To try it alone, open a second browser window and join your own room.
+
+**With a friend on the same wifi:** press "Copy link" in the room and send it to them. If it doesn't open, your computer's firewall is probably blocking Node; allow it on private networks.
+
+**Over the internet:** see [Hosting](#hosting).
+
+| Control | Keys |
+|---|---|
+| Move | W A S D or arrow keys |
+| Dash (3 second recharge, shown by your ring) | Space |
+| Chat | Enter to type, Enter to send, Esc to go back |
+
+## Work on it
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs everything on one port. The page updates as you edit; the server restarts when its code changes, which closes open rooms |
+| `npm test` | Runs the tests |
+| `npm run typecheck` | Checks types |
+
+Set `PORT` to use a port other than 3000.
+
+```
+shared/            Used by both sides
+  constants.ts       Every number that shapes the game
+  protocol.ts        Every message that crosses the network
+  movement.ts        Moves one player by one tick
+server/
+  app.ts             Connections, and the clock that drives every room
+  room.ts            People, host, phases, chat, standings
+  games/             The rules of each mini-game
+client/src/
+  net.ts             The connection, and what the screens know from it
+  game/arenaState.ts Prediction and smoothing
+  game/renderer.ts   Drawing
+  *.tsx              Screens
+tests/
+```
+
+## How it works
+
+**The server runs the game.** Browsers never say "I am here" or "I painted this". They send which keys are down, and the server works out the rest 30 times a second. That is why everyone agrees on who owns each tile, and why editing the page doesn't let you cheat.
+
+The cost is delay. A key press has to reach the server and come back before you would see anything, which feels awful even at a tenth of a second. Two techniques hide it, both in `arenaState.ts`:
+
+**Your own player is predicted.** Each input is numbered, applied in your browser straight away, and kept in a list. The server reports "you are here, and I have applied your inputs up to number 812". Your browser takes that position and re-applies 813 onwards. Both sides run the same `stepMover`, so the answer is normally identical and you never notice. When it isn't, the difference is eased in.
+
+**Everyone else is drawn 100 ms in the past.** Their future isn't known, but at that delay there is nearly always a known position on either side of the moment being drawn, so they can move smoothly between the two.
+
+Some smaller decisions worth a look:
+
+- Only tiles that changed are sent each tick. The whole floor is sent when you join or a new phase starts. (`changes` and `snapshot` in `paintArena.ts`)
+- Sending inputs faster doesn't make you faster, but a player whose messages arrive late and bunched can catch up. (`takeInputs` in `paintArena.ts`)
+- Time is counted in ticks, never by the clock, so tests can play a whole round in milliseconds.
+- Positions skip React and go straight to the canvas. React only hears about things that change a few times a second. (`net.ts`)
+- Nothing a browser sends is trusted until it has been checked. (`validate.ts`)
+
+## Add a mini-game
+
+Rooms, chat and the lobby know nothing about painting. A mini-game is a class that implements `MiniGame` in `server/games/types.ts`: add and remove players, take inputs, advance one tick, and report the state and scores.
+
+1. Write the rules in `server/games/`, using `paintArena.ts` as a guide, with tests beside the others.
+2. Create it in `roomManager.ts` in place of `PaintArena`, or let the host choose.
+3. If it needs to send something new, extend `GameSnapshot` and `GameTick` in `protocol.ts`, then draw it in `renderer.ts`.
+
+## Hosting
+
+The server holds live connections and keeps games in memory, so it needs a host that runs a Node process continuously. Static hosting and serverless functions won't work. Build with `npm install && npm run build`, start with `npm start`, and set `PORT` if the host asks for it.
+
+Rooms and standings live in memory: restarting the server ends every game. Run a single copy, since two copies wouldn't see each other's rooms.
