@@ -1,11 +1,11 @@
 import {
   DASH_COOLDOWN_TICKS, DASH_MULTIPLIER, DASH_TICKS,
-  GRID_H, GRID_W, PLAYER_RADIUS, PLAYER_SPEED, TICK_RATE,
+  GRID_H, GRID_W, PLAYER_RADIUS, PLAYER_SPEED, PUSH_FADE, PUSH_STUN, TICK_RATE,
 } from './constants.ts';
 import type { Input, Mover } from './protocol.ts';
 
 export function createMover(x: number, y: number): Mover {
-  return { x, y, fx: 1, fy: 0, dashTicks: 0, cooldown: 0, speed: 1 };
+  return { x, y, fx: 1, fy: 0, dashTicks: 0, cooldown: 0, speed: 1, vx: 0, vy: 0 };
 }
 
 /**
@@ -28,12 +28,19 @@ export function stepMover(m: Mover, input: Input): void {
     m.cooldown = DASH_COOLDOWN_TICKS;
   }
 
-  if (moving || m.dashTicks > 0) {
-    const speed = PLAYER_SPEED * m.speed * (m.dashTicks > 0 ? DASH_MULTIPLIER : 1);
-    m.x = clamp(m.x + (m.fx * speed) / TICK_RATE, PLAYER_RADIUS, GRID_W - PLAYER_RADIUS);
-    m.y = clamp(m.y + (m.fy * speed) / TICK_RATE, PLAYER_RADIUS, GRID_H - PLAYER_RADIUS);
+  const pushed = Math.hypot(m.vx, m.vy);
+  if (moving || m.dashTicks > 0 || pushed > 0) {
+    const grip = Math.max(0, 1 - pushed / PUSH_STUN);
+    const speed = moving || m.dashTicks > 0
+      ? PLAYER_SPEED * m.speed * grip * (m.dashTicks > 0 ? DASH_MULTIPLIER : 1) : 0;
+    m.x = clamp(m.x + (m.fx * speed + m.vx) / TICK_RATE, PLAYER_RADIUS, GRID_W - PLAYER_RADIUS);
+    m.y = clamp(m.y + (m.fy * speed + m.vy) / TICK_RATE, PLAYER_RADIUS, GRID_H - PLAYER_RADIUS);
   }
 
+  // Comes to a complete stop, rather than creeping for ever
+  const left = pushed * PUSH_FADE < 0.5 ? 0 : PUSH_FADE;
+  m.vx *= left;
+  m.vy *= left;
   if (m.dashTicks > 0) m.dashTicks--;
   if (m.cooldown > 0) m.cooldown--;
 }

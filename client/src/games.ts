@@ -46,4 +46,15 @@ export const GAMES: Record<GameId, GameInfo> = {
     hint: 'Keep moving. Cracked slabs fall if you stay or step on them again. Dash to jump a gap.',
     knockout: true,
   },
+  sumo: {
+    name: 'Sumo Bump',
+    pitch: 'Knock everyone off the ring before it shrinks away.',
+    rules: [
+      'Dash into someone to send them flying.',
+      'Go over the edge and you’re out. The last one on the ring wins.',
+      'Dash takes 3 seconds to recharge, so don’t miss.',
+    ],
+    hint: 'Dash into people to knock them off. Stay on the ring, which keeps shrinking.',
+    knockout: true,
+  },
 };

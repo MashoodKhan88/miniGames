@@ -2,11 +2,10 @@ import {
   BOMB_RADIUS, DASH_COOLDOWN_TICKS, type GameId, GRID_H, GRID_W, PLAYER_RADIUS,
 } from '../../../shared/constants.ts';
 import type { Bomb, Burst } from '../../../shared/protocol.ts';
-import { DANGER, INK, PAINTS, PRIMER } from '../paints.ts';
+import { DANGER, INK, PAINTS } from '../paints.ts';
 import type { ArenaState, PlayerView } from './arenaState.ts';
 import { followCamera, wholeFloor, type Camera } from './camera.ts';
-import { FloorPainter } from './floorPainter.ts';
-import { SlabPainter } from './slabs.ts';
+import { createGround, type Ground } from './ground.ts';
 
 const BURST_MS = 450;
 const FONT = '"Rubik Variable", system-ui, sans-serif';
@@ -22,17 +21,16 @@ export class Renderer {
   #canvas: HTMLCanvasElement;
   #ctx: CanvasRenderingContext2D;
   #map: HTMLCanvasElement | null;
-  #floor: FloorPainter;
-  /** Falling floor only */
-  #slabs: SlabPainter | null;
+  #game: GameId;
+  #ground: Ground;
   #frame = 0;
   #bursts: (Burst & { start: number })[] = [];
   #stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement | null, game: GameId) {
     this.#map = map;
-    this.#floor = new FloorPainter(GRID_W, GRID_H, map ? 64 : 24);
-    this.#slabs = game === 'floor' ? new SlabPainter() : null;
+    this.#game = game;
+    this.#ground = createGround(game, map ? 64 : 24);
     this.#canvas = canvas;
     this.#ctx = canvas.getContext('2d')!;
   }
@@ -45,24 +43,22 @@ export class Renderer {
     const me = players.find((p) => p.id === arena.selfId) ?? null;
     const camera = this.#map ? followCamera(width, height, me) : wholeFloor(width);
     const { scale } = camera;
-    const changed = arena.takeDirtyTiles();
-    if (this.#slabs) this.#slabs.update(arena.floor, now, changed === 'all');
-    else this.#floor.update(arena.floor, changed);
+    this.#ground.update(arena, arena.takeDirtyTiles(), now);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = PRIMER;
+    ctx.fillStyle = this.#ground.beyond;
     ctx.fillRect(0, 0, width, height);
     ctx.setTransform(scale, 0, 0, scale, -camera.x * scale, -camera.y * scale);
-    if (this.#slabs) this.#slabs.draw(ctx, now, this.#stillness.matches);
-    else ctx.drawImage(this.#floor.canvas, 0, 0, GRID_W, GRID_H);
+    this.#ground.draw(ctx, now, this.#stillness.matches);
 
     for (const bomb of arena.bombs) this.#drawBomb(bomb, now);
 
     for (const burst of arena.takeBursts()) this.#bursts.push({ ...burst, start: now });
     this.#bursts = this.#bursts.filter((b) => now - b.start < BURST_MS);
-    if (!this.#stillness.matches) for (const burst of this.#bursts) this.#slabs ? this.#drawFall(burst, now) : this.#drawBurst(burst, now);
+    if (!this.#stillness.matches) for (const burst of this.#bursts) if (!burst.hit) this.#drawBurst(burst, now);
 
     for (const player of players) this.#drawPlayer(player, player.id === arena.selfId, now);
+    for (const burst of this.#bursts) if (burst.hit) this.#drawHit(burst, now);
     for (const player of players) this.#drawName(names.get(player.id) ?? '', player, scale);
 
     if (this.#map && this.#frame++ % MAP_EVERY_FRAMES === 0) this.#drawMap(this.#map, arena, players, camera);
@@ -74,8 +70,7 @@ export class Renderer {
     map.height = GRID_H * scale;
     const ctx = map.getContext('2d')!;
     ctx.scale(scale, scale);
-    if (this.#slabs) this.#slabs.drawMap(ctx);
-    else ctx.drawImage(this.#floor.canvas, 0, 0, GRID_W, GRID_H);
+    this.#ground.drawMap(ctx);
     ctx.fillStyle = INK;
     for (const bomb of arena.bombs) ctx.fillRect(bomb.x - 0.7, bomb.y - 0.7, 1.4, 1.4);
     for (const p of players) {
@@ -106,7 +101,7 @@ export class Renderer {
     ctx.save();
     ctx.translate(p.x, p.y);
     if (p.out) ctx.globalAlpha = 0.35;
-    if (this.#slabs && p.dashing) {
+    if (this.#game === 'floor' && p.dashing) {
       // A dash is a jump here, so lift them off the floor and leave a shadow
       ctx.fillStyle = 'rgba(27, 33, 80, 0.35)';
       ctx.beginPath();
@@ -231,7 +226,30 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** Someone dropping into the pit: smaller and fainter as they go */
+  /** A star where one player knocked another flying */
+  #drawHit(hit: Burst & { start: number }, now: number): void {
+    const ctx = this.#ctx;
+    const t = (now - hit.start) / BURST_MS;
+    const size = 1.3 + 1.2 * (1 - (1 - t) ** 3);
+    ctx.save();
+    ctx.translate(hit.x, hit.y);
+    ctx.globalAlpha = 1 - t;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const reach = i % 2 === 0 ? size : size * 0.5;
+      ctx.lineTo(Math.cos((i / 16) * Math.PI * 2) * reach, Math.sin((i / 16) * Math.PI * 2) * reach);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = PAINTS[hit.color]!;
+    ctx.lineWidth = 0.25;
+    ctx.lineJoin = 'round';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Someone dropping off the floor: smaller and fainter as they go */
   #drawFall(fall: Burst & { start: number }, now: number): void {
     const ctx = this.#ctx;
     const left = 1 - (now - fall.start) / BURST_MS;
@@ -248,6 +266,7 @@ export class Renderer {
   }
 
   #drawBurst(burst: Burst & { start: number }, now: number): void {
+    if (this.#game === 'floor' || this.#game === 'sumo') return this.#drawFall(burst, now);
     const ctx = this.#ctx;
     const t = (now - burst.start) / BURST_MS;
     const reach = BOMB_RADIUS * (0.6 + 0.9 * (1 - (1 - t) ** 3));

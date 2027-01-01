@@ -15,8 +15,12 @@ export type PlayerView = {
 
 type Remote = { color: number; path: { time: number; frame: PlayerFrame }[] };
 
-/** Corrections larger than this are shown at once; smaller ones are eased in */
-const MAX_EASED_TILES = 3;
+/**
+ * Corrections larger than this are shown at once; smaller ones are eased in. It
+ * has to be more than a hard knock amounts to by the time a slow connection
+ * hears about it.
+ */
+const MAX_EASED_TILES = 7;
 /** How much of a correction is left after each tick */
 const EASE_PER_TICK = 0.8;
 
@@ -38,6 +42,8 @@ export class ArenaState {
   /** The ids of players who are out */
   out: string[] = [];
   potato: PotatoState | null = null;
+  /** Sumo bump: the radius of the ring, in tiles */
+  ring = 0;
 
   #me: Mover = createMover(0, 0);
   #myColor: number | null = null;
@@ -66,6 +72,7 @@ export class ArenaState {
     this.bombs = s.bombs;
     this.out = s.out ?? [];
     this.potato = s.potato ?? null;
+    this.ring = s.ring ?? 0;
     this.#bursts = [];
     this.#frozen = s.frozen;
     this.#remotes.clear();
@@ -82,6 +89,7 @@ export class ArenaState {
     }
     if (t.bombs) this.bombs = t.bombs;
     if (t.out) this.out = t.out;
+    if (t.ring !== undefined) this.ring = t.ring;
     if (t.potato) this.potato = t.potato;
     if (t.bursts) this.#bursts.push(...t.bursts);
     this.#frozen = t.frozen;
@@ -152,8 +160,7 @@ export class ArenaState {
     // we have used. Carry on from there, or it would ignore us as out of date.
     this.#seq = Math.max(this.#seq, frame.lastSeq);
     this.#pending = this.#pending.filter((input) => input.seq > frame.lastSeq);
-    const { x, y, fx, fy, dashTicks, cooldown, speed } = frame;
-    const corrected: Mover = { x, y, fx, fy, dashTicks, cooldown, speed };
+    const { id: _id, color: _color, lastSeq: _lastSeq, ...corrected } = frame;
     if (!this.#frozen) for (const input of this.#pending) stepMover(corrected, input);
 
     const dx = this.#me.x - corrected.x;

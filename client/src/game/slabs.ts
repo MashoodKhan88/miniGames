@@ -1,5 +1,7 @@
 import { CRACKED, GONE, GRID_H, GRID_W, SHAKING, SLAB, SOLID } from '../../../shared/constants.ts';
-import { DANGER, FLOOR, INK } from '../paints.ts';
+import { DANGER, FLOOR, INK, PRIMER } from '../paints.ts';
+import type { ArenaState } from './arenaState.ts';
+import type { Ground } from './ground.ts';
 
 const PIT = '#20265a';
 const TOPS: Record<number, string> = { [SOLID]: FLOOR, [CRACKED]: '#ffdc9a', [SHAKING]: '#ff8f70' };
@@ -15,12 +17,14 @@ const DOWN = GRID_H / SLAB;
 const CRACKS = [[[0, 0], [0.5, -0.35], [0.7, -1]], [[0, 0], [-0.55, 0.1], [-1.1, -0.3]], [[0, 0], [0.2, 0.55], [0.9, 0.9]]];
 
 /** Draws the floor of Falling Floor: slabs over a pit. Positions are in tiles. */
-export class SlabPainter {
+export class SlabPainter implements Ground {
+  readonly beyond = PRIMER;
   #states: number[] = new Array(ACROSS * DOWN).fill(SOLID);
   #changedAt: number[] = new Array(ACROSS * DOWN).fill(-Infinity);
 
-  /** Notes what changed. With `fresh`, as after joining, nothing is shown falling. */
-  update(floor: Uint8Array, now: number, fresh: boolean): void {
+  update({ floor }: ArenaState, changed: number[] | 'all', now: number): void {
+    // After joining, slabs that are already gone shouldn't be shown falling
+    const fresh = changed === 'all';
     for (let slab = 0; slab < this.#states.length; slab++) {
       const state = floor[Math.floor(slab / ACROSS) * SLAB * GRID_W + (slab % ACROSS) * SLAB]!;
       if (state === this.#states[slab] && !fresh) continue;
@@ -49,7 +53,6 @@ export class SlabPainter {
     });
   }
 
-  /** The same floor with no detail, for the mini-map */
   drawMap(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = PIT;
     ctx.fillRect(0, 0, GRID_W, GRID_H);

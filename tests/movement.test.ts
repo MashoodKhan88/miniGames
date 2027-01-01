@@ -68,3 +68,17 @@ test('dashing while standing still goes the way you last moved', () => {
   close(m.x, 10);
   close(y - m.y, (9 / 30) * 2.5);
 });
+
+test('a push fades away, and steering comes back as it does', () => {
+  const pushed = { ...createMover(10, 13), vx: 20 };
+  const first = { ...pushed };
+  stepMover(first, { seq: 1, dx: -1, dy: 0, dash: false });
+  assert.ok(first.x > 10.5, 'a hard push beats the controls');
+  const still = { seq: 1, dx: 0, dy: 0, dash: false } as const;
+  for (let i = 0; i < 60; i++) stepMover(pushed, still);
+  assert.equal(pushed.vx, 0);
+  assert.ok(pushed.x > 13 && pushed.x < 18);
+  const x = pushed.x;
+  stepMover(pushed, { seq: 1, dx: -1, dy: 0, dash: false });
+  assert.ok(Math.abs(x - pushed.x - 0.3) < 1e-9, 'full speed again');
+});

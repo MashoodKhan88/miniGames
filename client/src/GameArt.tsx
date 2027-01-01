@@ -102,7 +102,34 @@ export function FriendsArt() {
   );
 }
 
-const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt };
+function SumoArt() {
+  const star = Array.from({ length: 20 }, (_, i) => {
+    const [turn, reach] = [(i / 20) * Math.PI * 2, i % 2 === 0 ? 92 : 48];
+    return `${370 + Math.cos(turn) * reach},${262 + Math.sin(turn) * reach}`;
+  }).join(' ');
+  const knot = (x: number, y: number, r: number, turn: number) => (
+    <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${r / 100})`} fill={INK}>
+      <ellipse cy="-112" rx="36" ry="27" />
+    </g>
+  );
+  return (
+    <>
+      <rect width="600" height="600" fill="#1597d4" />
+      {[330, 385, 445].map((r) => <ellipse key={r} cx="235" cy="430" rx={r} ry={r * 0.72} fill="none" stroke="#fff" strokeWidth="8" opacity={0.9 - r / 560} />)}
+      <ellipse cx="235" cy="450" rx="290" ry="205" fill="#a9662f" />
+      <ellipse cx="235" cy="412" rx="290" ry="205" fill="#fff4da" />
+      <ellipse cx="235" cy="412" rx="262" ry="181" fill="#efc890" />
+      <ellipse cx="215" cy="425" rx="105" ry="26" fill={INK} opacity="0.25" />
+      {knot(480, 150, 72, 24)}
+      <Buddy x={480} y={150} r={72} color={PAINTS[3]} look={[-0.7, 0.7]} mood="gasp" />
+      <polygon points={star} fill={PAINTS[1]} stroke="#fff" strokeWidth="10" strokeLinejoin="round" />
+      {knot(228, 310, 118, 8)}
+      <Buddy x={228} y={310} r={118} color={PAINTS[2]} look={[0.9, -0.5]} mood="grin" />
+    </>
+  );
+}
+
+const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt, sumo: SumoArt };
 
 /** Decorative: whatever shows it also gives the game's name. */
 export function GameArt({ game }: { game: GameId }) {

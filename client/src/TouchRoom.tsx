@@ -11,6 +11,7 @@ import { CopyLink, Overlays, Status } from './RoomParts.tsx';
 import type { RoomProps } from './RoomView.tsx';
 import { Scoreboard } from './Scoreboard.tsx';
 import { TouchControls } from './TouchControls.tsx';
+import { useVisibleArea } from './visibleArea.ts';
 
 const MESSAGE_SHOWN_MS = 6000;
 
@@ -22,6 +23,7 @@ const MESSAGE_SHOWN_MS = 6000;
 export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }: RoomProps) {
   const [open, setOpen] = useState<'chat' | 'menu' | null>(null);
   const warmup = room.phase === 'warmup';
+  useVisibleArea();
 
   return (
     <main className="touch-room">

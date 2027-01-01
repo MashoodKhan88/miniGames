@@ -10,6 +10,8 @@ export type Runner = {
   lastSeq: number;
   /** How many inputs this player may use right now; see takeInputs */
   budget: number;
+  /** How many ticks it is since we heard from this player */
+  silent: number;
 };
 
 /** Inputs left waiting after a catch-up. More than this would be lasting lag. */
@@ -22,7 +24,7 @@ export class Runners {
 
   add(id: string, color: number): void {
     const { x, y } = spawnPoint(color, MAX_PLAYERS);
-    this.#runners.set(id, { id, color, mover: createMover(x, y), queue: [], lastSeq: 0, budget: 0 });
+    this.#runners.set(id, { id, color, mover: createMover(x, y), queue: [], lastSeq: 0, budget: 0, silent: 0 });
   }
 
   /** Returns the player removed, if they were here. */
@@ -40,10 +42,10 @@ export class Runners {
     return [...this.#runners.values()];
   }
 
-  /** Puts everyone back at the start, evenly apart. */
-  respawn(): void {
+  /** Puts everyone back at the start, evenly apart unless told where. */
+  respawn(place = spawnPoint): void {
     this.all().forEach((runner, i, all) => {
-      const { x, y } = spawnPoint(i, all.length);
+      const { x, y } = place(i, all.length);
       runner.mover = createMover(x, y);
     });
   }
@@ -68,7 +70,15 @@ export class Runners {
     const runners = this.all();
     for (let i = 0; i < runners.length; i++) {
       const runner = runners[(i + this.#tick) % runners.length]!;
-      for (const input of this.#takeInputs(runner, frozen)) {
+      const inputs = this.#takeInputs(runner, frozen);
+      runner.silent = inputs.length > 0 ? 0 : runner.silent + 1;
+      // Movement normally waits for the player's controls. If they stop coming,
+      // as when someone switches tabs, a dash or a push still has to finish.
+      if (!frozen && runner.silent > INPUT_ALLOWANCE) {
+        stepMover(runner.mover, { seq: runner.lastSeq, dx: 0, dy: 0, dash: false });
+        runner.budget = 0;
+      }
+      for (const input of inputs) {
         runner.lastSeq = input.seq;
         if (frozen) continue;
         stepMover(runner.mover, input);

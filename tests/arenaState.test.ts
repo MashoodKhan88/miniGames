@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { SumoBump } from '../server/games/sumoBump.ts';
 import { ArenaState } from '../client/src/game/arenaState.ts';
 import { PaintArena } from '../server/games/paintArena.ts';
 import { GRID_W, TICK_MS } from '../shared/constants.ts';
@@ -159,4 +160,34 @@ test('old inputs landing late after a reconnect do not leave you stuck', () => {
   }
   const server = game.snapshot().players.find((p) => p.id === 'me')!;
   assert.ok(start - server.x > 5, `only moved ${(start - server.x).toFixed(1)} tiles`);
+});
+
+test('being knocked flying looks smooth, even when the news arrives late', () => {
+  const game = new SumoBump(() => 0);
+  game.addPlayer('a', 0);
+  game.addPlayer('b', 1);
+  game.reset(false);
+  const arena = new ArenaState('b');
+  arena.applySnapshot(game.snapshot(), 0);
+  const LATE = 4; // ticks each way, about 270 ms there and back
+  const toServer: (() => void)[] = [];
+  const toBrowser: (() => void)[] = [];
+  let last = arena.view(0, 0).find((p) => p.id === 'b')!.x;
+  let biggest = 0;
+  for (let t = 1; t < 70; t++) {
+    const input = arena.step(0, 0, false);
+    toServer.push(() => game.input('b', [input]));
+    if (t > LATE) toServer.shift()!();
+    const near = game.snapshot().players[0]!.x - game.snapshot().players[1]!.x < 4;
+    game.input('a', [{ seq: t, dx: -1, dy: 0, dash: near }]);
+    game.tick();
+    const change = game.changes();
+    toBrowser.push(() => arena.applyTick(change, t * TICK_MS));
+    if (t > LATE) toBrowser.shift()!();
+    const { x } = arena.view(t * TICK_MS, 0).find((p) => p.id === 'b')!;
+    biggest = Math.max(biggest, Math.abs(x - last));
+    last = x;
+  }
+  assert.ok(last < 14, 'b was knocked away');
+  assert.ok(biggest < 1.7, `b jumped ${biggest} tiles at once`);
 });

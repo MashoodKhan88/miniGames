@@ -67,6 +67,18 @@ All of these rules are **(call)**.
 - Warm-up is practice: missing slabs grow back after 3 s, and anyone who falls is put back on a whole slab.
 - A simpler rule, where every slab fell after one step, was tried first. In simulated rounds it lasted only 8 to 13 s. With this one, rounds last about 20 to 25 s with 2 or 3 players and 11 s with 8.
 
+## Fourth mini-game: Sumo Bump
+
+All of these rules are **(call)**.
+
+- The ring is a circle with a radius of 9.5 tiles plus 0.35 for each player. It stays whole for 5 s, then shrinks to nothing over 50 s, so a round always ends.
+- Dashing into someone ends the dash and sends them off at 24 tiles a second, fading by 12% a tick, which carries them 5 or 6 tiles. Two people dashing into each other both fly. Walking into someone nudges you both apart.
+- While you are being pushed hard your controls do nothing, and they come back as the push fades.
+- Dashes reach 0.4 tiles further than a touch, because lag means you aim at where people just were.
+- Over the edge for more than 0.1 s and you are out. The last one on the ring wins, and the last few falling together tie.
+- Warm-up is practice: the ring stays whole, and anyone who falls is put back.
+- The push is part of `Mover`, so browsers predict it like any other movement. The bump itself is decided by the server.
+
 ## Rooms
 
 - 2 to 8 players, with a 4-letter code. Rooms are listed live in the lobby. Join from the list, by code, or through a `?room=CODE` link. **(call)**

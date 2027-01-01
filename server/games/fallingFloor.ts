@@ -1,5 +1,5 @@
 import {
-  CRACKED, DASH_TICKS, GONE, GRID_H, GRID_W, INPUT_ALLOWANCE, seconds, SHAKING, SLAB, SOLID,
+  CRACKED, GONE, GRID_H, GRID_W, seconds, SHAKING, SLAB, SOLID,
 } from '../../shared/constants.ts';
 import { createMover } from '../../shared/movement.ts';
 import type { Burst, GameSnapshot, GameTick, Input } from '../../shared/protocol.ts';
@@ -14,11 +14,6 @@ const HOLDS = seconds(0.7);
 const SHAKES = seconds(0.6);
 /** How long you can be over a gap before you drop. Forgives clipping a corner, and a little lag. */
 const GRACE = 3;
-/**
- * The longest a dash can keep you in the air. A dash only moves on with your
- * controls, so without this, switching tabs in mid-air would leave you hovering.
- */
-const MAX_AIR = DASH_TICKS + INPUT_ALLOWANCE;
 /** In practice, how long until a missing slab grows back */
 const GROWS_BACK = seconds(3);
 /** After the round is decided, a moment to see who is left */
@@ -50,8 +45,6 @@ export class FallingFloor implements MiniGame {
   #standing = new Map<string, { slab: number; ticks: number }>();
   /** How many ticks each player has been over a gap */
   #overGap = new Map<string, number>();
-  /** How many ticks each player has been in the air */
-  #inAir = new Map<string, number>();
 
   #bursts: Burst[] = [];
   #sentScores = '';
@@ -78,7 +71,6 @@ export class FallingFloor implements MiniGame {
     this.#knockout.leave(id);
     this.#standing.delete(id);
     this.#overGap.delete(id);
-    this.#inAir.delete(id);
   }
 
   reset(practice: boolean): void {
@@ -87,7 +79,6 @@ export class FallingFloor implements MiniGame {
     this.#pause = PAUSE;
     this.#standing.clear();
     this.#overGap.clear();
-    this.#inAir.clear();
     this.#bursts = [];
     for (let slab = 0; slab < SLABS; slab++) this.#set(slab, SOLID);
     this.#runners.respawn();
@@ -154,16 +145,10 @@ export class FallingFloor implements MiniGame {
     return this.#runners.all().map((r) => r.id).filter((id) => this.#knockout.isIn(id));
   }
 
-  /** In mid-dash you are in the air, and touch nothing. */
-  #flying({ id, mover }: Runner): boolean {
-    return mover.dashTicks > 0 && (this.#inAir.get(id) ?? 0) < MAX_AIR;
-  }
-
-  /** Wears down the slab someone has just stepped onto. */
-  #step(runner: Runner): void {
-    const { id, mover } = runner;
+  /** Wears down the slab someone has just stepped onto. In mid-dash they are in the air. */
+  #step({ id, mover }: Runner): void {
     if (!this.#knockout.isIn(id)) return;
-    if (this.#flying(runner)) {
+    if (mover.dashTicks > 0) {
       this.#standing.delete(id);
       return;
     }
@@ -192,10 +177,8 @@ export class FallingFloor implements MiniGame {
     const playing = this.#playing();
     const fallen: string[] = [];
     for (const id of playing) {
-      const runner = this.#runners.get(id)!;
-      const { mover, color } = runner;
-      this.#inAir.set(id, mover.dashTicks > 0 ? (this.#inAir.get(id) ?? 0) + 1 : 0);
-      const overGap = !this.#flying(runner) && this.#slabs[slabAt(mover.x, mover.y)] === GONE;
+      const { mover, color } = this.#runners.get(id)!;
+      const overGap = mover.dashTicks === 0 && this.#slabs[slabAt(mover.x, mover.y)] === GONE;
       const ticks = overGap ? (this.#overGap.get(id) ?? 0) + 1 : 0;
       this.#overGap.set(id, ticks);
       if (ticks <= GRACE) continue;

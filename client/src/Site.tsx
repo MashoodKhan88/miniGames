@@ -7,6 +7,7 @@ import { goTo, HOME, roomPage } from './route.ts';
 
 // What every page outside a room shares.
 
+const SITE = 'Mashood’s Arena';
 const NAME_KEY = 'paint-arena:name';
 
 export const PHASES: Record<Phase, string> = {
@@ -26,11 +27,11 @@ export function Link({ to, className, children }: { to: string; className?: stri
 
 /** The bar at the top, any news, and the page itself. */
 export function Site({ net, title, children }: { net: NetState; title: string | null; children: ReactNode }) {
-  useEffect(() => { document.title = title ? `${title} | Mini Games` : 'Mini Games'; }, [title]);
+  useEffect(() => { document.title = title ? `${title} | ${SITE}` : SITE; }, [title]);
   return (
     <div className="site">
       <header className="bar">
-        <Link to={HOME} className="logo">Mini Games</Link>
+        <Link to={HOME} className="logo">{SITE}</Link>
         <CodeForm />
       </header>
       {net.notice && <p className="notice" role="status">{net.notice}</p>}

@@ -18,6 +18,12 @@ export const DASH_MULTIPLIER = 2.5;
 export const DASH_TICKS = seconds(0.2);
 export const DASH_COOLDOWN_TICKS = seconds(3);
 
+// Being pushed, in tiles per second
+/** How much of a push is left after each tick */
+export const PUSH_FADE = 0.88;
+/** At this speed or more your controls do nothing. Below it, they return bit by bit. */
+export const PUSH_STUN = 14;
+
 // Paint bombs
 export const BOMB_RADIUS = 3;
 export const BOMB_INTERVAL_TICKS = seconds(5);
@@ -27,7 +33,7 @@ export const MAX_BOMBS = 3;
 export const INPUT_ALLOWANCE = 10;
 
 /** The mini-games. Each room is for one of them. */
-export const GAME_IDS = ['paint', 'potato', 'floor'] as const;
+export const GAME_IDS = ['paint', 'potato', 'floor', 'sumo'] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 // Rooms

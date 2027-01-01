@@ -18,13 +18,17 @@ export type Mover = {
   cooldown: number;
   /** Normally 1. Some mini-games make a player faster. */
   speed: number;
+  /** A push from someone else, in tiles per second. It fades by itself. */
+  vx: number;
+  vy: number;
 };
 
 // --- The game on the floor ---------------------------------------------------
 
 export type PlayerFrame = Mover & { id: string; color: number; lastSeq: number };
 export type Bomb = { id: number; x: number; y: number };
-export type Burst = { x: number; y: number; color: number };
+/** Something to show once. `hit` is one player knocking another, rather than a splat or a fall. */
+export type Burst = { x: number; y: number; color: number; hit?: true };
 
 /** Hot potato: who has the bomb, and how urgent it looks */
 export type PotatoState = { holder: string | null; stage: 0 | 1 | 2 };
@@ -41,6 +45,8 @@ export type GameSnapshot = {
   /** In games with knockouts, the ids of players who are out */
   out?: string[];
   potato?: PotatoState;
+  /** Sumo bump: the radius of the ring, in tiles */
+  ring?: number;
 };
 
 /** What changed since the previous tick. */
@@ -55,6 +61,7 @@ export type GameTick = {
   scores?: Record<string, number>;
   out?: string[];
   potato?: PotatoState;
+  ring?: number;
 };
 
 // --- Rooms -------------------------------------------------------------------
