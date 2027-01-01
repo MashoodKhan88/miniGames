@@ -258,3 +258,13 @@ test('hot potato has no clock and ends when one player is left', () => {
   assert.equal(phase(room), 'warmup');
   assert.equal(room.state().game, 'potato');
 });
+
+test('falling floor ends when nobody is left, and falling together is a tie', () => {
+  const { room, players: [mia] } = setup(['Mia', 'Sam'], TIMINGS, 'floor');
+  room.start(mia!.playerId);
+  ticks(room, 90);
+  assert.equal(room.state().msLeft, null);
+  for (let i = 0; i < 300 && phase(room) === 'round'; i++) room.tick();
+  assert.equal(phase(room), 'results');
+  assert.deepEqual(room.state().results!.map((r) => [r.won, r.share]), [[true, 1], [true, 1]]);
+});

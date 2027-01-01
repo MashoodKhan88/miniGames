@@ -1,18 +1,18 @@
 import { useEffect, useRef } from 'react';
-import { TICK_MS } from '../../shared/constants.ts';
+import { type GameId, TICK_MS } from '../../shared/constants.ts';
 import type { Input, RoomPlayer } from '../../shared/protocol.ts';
 import type { ArenaState } from './game/arenaState.ts';
 import { keyBelongsToPage, type KeyState } from './game/input.ts';
 import { Renderer } from './game/renderer.ts';
 import { sendInputs } from './net.ts';
 
-type Props = { arena: ArenaState; keys: KeyState; players: RoomPlayer[]; online: boolean;
+type Props = { arena: ArenaState; game: GameId; keys: KeyState; players: RoomPlayer[]; online: boolean;
   /** Stay close to the player, with a mini-map, instead of showing the whole floor */
   follow?: boolean;
 };
 
 /** The canvas, the keyboard, and the loop that turns controls into movement. */
-export function Arena({ arena, keys, players, online, follow = false }: Props) {
+export function Arena({ arena, game, keys, players, online, follow = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
   // Read by the loop, which shouldn't restart whenever these change
@@ -21,7 +21,7 @@ export function Arena({ arena, keys, players, online, follow = false }: Props) {
 
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const renderer = new Renderer(canvas, mapRef.current);
+    const renderer = new Renderer(canvas, mapRef.current, game);
 
     const resize = new ResizeObserver(() => {
       canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
@@ -67,7 +67,7 @@ export function Arena({ arena, keys, players, online, follow = false }: Props) {
       removeEventListener('blur', letGo);
       removeEventListener('focusin', onFocus);
     };
-  }, [arena, keys, follow]);
+  }, [arena, game, keys, follow]);
 
   return (
     <>

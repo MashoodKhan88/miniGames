@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { GameId } from '../../shared/constants.ts';
 import type {
-  ChatMessage, ClientToServer, Input, JoinReply, PotatoState, RoomState, RoomSummary, ServerToClient,
+  ChatMessage, ClientToServer, Input, JoinReply, RoomState, RoomSummary, ServerToClient,
 } from '../../shared/protocol.ts';
 import { ArenaState } from './game/arenaState.ts';
 import { gamePage, goTo, HOME, roomInUrl, roomPage } from './route.ts';
@@ -29,12 +29,14 @@ export type NetState = {
   /** When this phase ends, on this computer's clock */
   phaseEndsAt: number | null;
   scores: Record<string, number>;
-  /** Hot potato only, and only updated when someone gains the bomb or is out */
-  potato: PotatoState | null;
+  /** The ids of players who are out of this round */
+  out: string[];
+  /** Hot potato only: who has the bomb */
+  holder: string | null;
   chat: ChatMessage[];
 };
 
-const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, potato: null, chat: [] };
+const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], holder: null, chat: [] };
 
 let state: NetState = {
   online: false, resuming: savedPlace() !== null, lobby: null, lanOrigin: null, notice: null, ...NO_ROOM,
@@ -72,13 +74,14 @@ socket.on('room', (room) => update({
 }));
 socket.on('snapshot', (snapshot) => {
   state.arena?.applySnapshot(snapshot, performance.now());
-  update({ scores: snapshot.scores, potato: snapshot.potato ?? null });
+  update({ scores: snapshot.scores, out: snapshot.out ?? [], holder: snapshot.potato?.holder ?? null });
 });
 socket.on('tick', (tick) => {
   state.arena?.applyTick(tick, performance.now());
   if (tick.scores) update({ scores: tick.scores });
-  const { potato } = tick;
-  if (potato && (potato.holder !== state.potato?.holder || potato.out.length !== state.potato.out.length)) update({ potato });
+  // These come with every tick, but the screens only need to hear of a change
+  if (tick.out && tick.out.join() !== state.out.join()) update({ out: tick.out });
+  if (tick.potato && tick.potato.holder !== state.holder) update({ holder: tick.potato.holder });
 });
 socket.on('chatHistory', (chat) => update({ chat }));
 socket.on('chat', (message) => update({ chat: [...state.chat, message].slice(-100) }));

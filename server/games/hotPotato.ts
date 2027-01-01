@@ -1,6 +1,7 @@
 import { PLAYER_RADIUS, seconds } from '../../shared/constants.ts';
 import type { Burst, GameSnapshot, GameTick, Input, PotatoState } from '../../shared/protocol.ts';
 import { Floor } from './floor.ts';
+import { Knockout } from './knockout.ts';
 import { Runners } from './runners.ts';
 import type { MiniGame } from './types.ts';
 
@@ -23,21 +24,15 @@ export class HotPotato implements MiniGame {
 
   #random: () => number;
   #runners = new Runners();
+  #knockout = new Knockout();
   #floor = new Floor();
   #tick = 0;
   #frozen = false;
-  /** Nobody is out in practice, so people can play while they wait for others */
-  #practice = true;
-  #started = false;
 
   #holder: string | null = null;
   #fuse = 0;
   #passDelay = 0;
   #pause = PAUSE;
-
-  /** Players who are out, in order, with the score they finished on */
-  #out = new Map<string, number>();
-  #knockedOut = 0;
 
   #bursts: Burst[] = [];
   #sentScores = '';
@@ -47,32 +42,28 @@ export class HotPotato implements MiniGame {
   }
 
   get maxScore(): number {
-    return this.#knockedOut + 1;
+    return this.#knockout.maxScore;
   }
 
   get finished(): boolean {
-    return this.#decided() && this.#pause <= 0;
+    return this.#holder === null && this.#knockout.decided(this.#playing()) && this.#pause <= 0;
   }
 
   addPlayer(id: string, color: number): void {
     this.#runners.add(id, color);
-    // Too late for this round, which would otherwise never have to end
-    if (this.#started && !this.#practice) this.#out.set(id, 0);
+    this.#knockout.join(id);
   }
 
   removePlayer(id: string): void {
     const runner = this.#runners.remove(id);
     if (!runner) return;
     this.#floor.clear(runner.color);
-    this.#out.delete(id);
+    this.#knockout.leave(id);
     if (this.#holder === id) this.#takeBack();
   }
 
   reset(practice: boolean): void {
-    this.#practice = practice;
-    this.#started = false;
-    this.#out.clear();
-    this.#knockedOut = 0;
+    this.#knockout.reset(practice);
     this.#holder = null;
     this.#pause = PAUSE;
     this.#bursts = [];
@@ -92,7 +83,7 @@ export class HotPotato implements MiniGame {
     this.#tick++;
     this.#runners.advance(this.#frozen);
     if (this.#frozen) return;
-    this.#started = true;
+    this.#knockout.start();
 
     const playing = this.#playing();
     if (this.#holder === null) {
@@ -116,6 +107,7 @@ export class HotPotato implements MiniGame {
       floor: this.#floor.tiles(),
       bombs: [],
       scores: this.scores(),
+      out: this.#knockout.ids(),
       potato: this.#state(),
     };
   }
@@ -126,6 +118,7 @@ export class HotPotato implements MiniGame {
       frozen: this.#frozen,
       players: this.#runners.frames(),
       tiles: this.#floor.takeChanges(),
+      out: this.#knockout.ids(),
       potato: this.#state(),
     };
     if (this.#bursts.length > 0) change.bursts = this.#bursts;
@@ -138,19 +131,12 @@ export class HotPotato implements MiniGame {
     return change;
   }
 
-  /** How many people you have outlasted, plus one if you are still in. */
   scores(): Record<string, number> {
-    return Object.fromEntries(
-      this.#runners.all().map(({ id }) => [id, this.#out.get(id) ?? this.maxScore]),
-    );
+    return Object.fromEntries(this.#runners.all().map(({ id }) => [id, this.#knockout.score(id)]));
   }
 
   #playing(): string[] {
-    return this.#runners.all().map((r) => r.id).filter((id) => !this.#out.has(id));
-  }
-
-  #decided(): boolean {
-    return this.#started && !this.#practice && this.#holder === null && this.#playing().length < 2;
+    return this.#runners.all().map((r) => r.id).filter((id) => this.#knockout.isIn(id));
   }
 
   #lightFuse(playing: string[]): void {
@@ -190,13 +176,13 @@ export class HotPotato implements MiniGame {
     const { mover: { x, y }, color } = this.#runners.get(holder)!;
     this.#floor.paint(x, y, SPLAT_RADIUS, color);
     this.#bursts.push({ x, y, color });
-    if (!this.#practice) this.#out.set(holder, this.#knockedOut++);
+    this.#knockout.knockOut([holder], this.#playing());
     this.#takeBack();
   }
 
   /** What players may know. The fuse itself stays here, or it could be read from the network. */
   #state(): PotatoState {
     const stage = this.#fuse > seconds(5) ? 0 : this.#fuse > seconds(2) ? 1 : 2;
-    return { holder: this.#holder, stage, out: [...this.#out.keys()] };
+    return { holder: this.#holder, stage };
   }
 }

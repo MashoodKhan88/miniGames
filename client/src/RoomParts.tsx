@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MIN_PLAYERS } from '../../shared/constants.ts';
-import type { PotatoState, RoomState, RoundResult } from '../../shared/protocol.ts';
+import type { RoomState, RoundResult } from '../../shared/protocol.ts';
 import { GAMES } from './games.ts';
 import { startGame } from './net.ts';
 import { PAINTS } from './paints.ts';
@@ -8,16 +8,16 @@ import { copyText } from './share.ts';
 
 // Pieces shared by the computer and phone versions of the room.
 
-type StatusProps = { room: RoomState; selfId: string; secondsLeft: number; potato: PotatoState | null };
+type StatusProps = { room: RoomState; selfId: string; secondsLeft: number; out: string[]; holder: string | null };
 
 /** The timer during a round; otherwise what is happening and what to do about it. */
-export function Status({ room, selfId, secondsLeft, potato }: StatusProps) {
+export function Status({ room, selfId, secondsLeft, out, holder }: StatusProps) {
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (room.phase === 'round' && room.game === 'potato') {
-    const left = room.players.length - (potato?.out.length ?? 0);
-    if (potato?.holder === selfId) return <p className="status danger" role="alert">You have the bomb! Touch someone</p>;
-    if (potato?.out.includes(selfId)) return <p className="status">You’re out. {left} still in</p>;
+  if (room.phase === 'round' && GAMES[room.game].knockout) {
+    const left = room.players.length - out.length;
+    if (holder === selfId) return <p className="status danger" role="alert">You have the bomb! Touch someone</p>;
+    if (out.includes(selfId)) return <p className="status">You’re out. {left} still in</p>;
     return <p className="status">{left} still in</p>;
   }
   if (room.phase === 'round') {
@@ -49,7 +49,7 @@ export function Overlays({ room, secondsLeft, online }: { room: RoomState; secon
   return (
     <>
       {room.phase === 'countdown' && <p className="countdown" aria-live="assertive">{secondsLeft}</p>}
-      {room.phase === 'results' && room.results && <Results results={room.results} ranked={room.game === 'potato'} />}
+      {room.phase === 'results' && room.results && <Results results={room.results} ranked={GAMES[room.game].knockout} />}
       {!online && <p className="reconnecting" role="status">Reconnecting…</p>}
     </>
   );
@@ -63,12 +63,12 @@ function Results({ results, ranked }: { results: RoundResult[]; ranked: boolean 
     <section className="results" aria-live="polite">
       <h2>{winners.length > 1 ? `${names} tie` : `${names} wins`}</h2>
       <ol>
-        {results.map((r, i) => (
+        {results.map((r) => (
           <li key={r.id}>
             <i className="swatch" style={{ background: PAINTS[r.color] }} />
             <span className="who-name">{r.name}</span>
             <span className="bar" hidden={ranked}><i style={{ width: `${r.share * 100}%`, background: PAINTS[r.color] }} /></span>
-            <span className="share">{ranked ? ordinal(i + 1) : `${(r.share * 100).toFixed(1)}%`}</span>
+            <span className="share">{ranked ? ordinal(1 + results.filter((other) => other.share > r.share).length) : `${(r.share * 100).toFixed(1)}%`}</span>
           </li>
         ))}
       </ol>

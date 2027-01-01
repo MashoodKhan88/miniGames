@@ -13,6 +13,7 @@ function setup(ids: string[], { practice = false, random = (): number => 0 } = {
 }
 const ticks = (game: HotPotato, n: number) => { for (let i = 0; i < n; i++) game.tick(); };
 const potato = (game: HotPotato) => game.snapshot().potato!;
+const out = (game: HotPotato) => game.snapshot().out!;
 const at = (game: HotPotato, id: string) => game.snapshot().players.find((p) => p.id === id)!;
 function until(game: HotPotato, check: () => boolean, limit = 2000) {
   let n = 0;
@@ -61,13 +62,13 @@ test('whoever holds the bomb runs 20% faster', () => {
 test('when it goes off the holder is out, and the last one left wins', () => {
   const game = setup(['a', 'b', 'c']);
   giveOut(game);
-  until(game, () => potato(game).out.length === 1);
-  assert.deepEqual(potato(game).out, ['a']);
+  until(game, () => out(game).length === 1);
+  assert.deepEqual(out(game), ['a']);
   assert.equal(potato(game).holder, null);
   assert.equal(game.changes().bursts!.length, 1);
   assert.equal(game.finished, false);
-  until(game, () => potato(game).out.length === 2);
-  assert.deepEqual(potato(game).out, ['a', 'b']);
+  until(game, () => out(game).length === 2);
+  assert.deepEqual(out(game), ['a', 'b']);
   const { a, b, c } = game.scores();
   assert.ok(c! > b! && b! > a!);
   assert.equal(c, game.maxScore);
@@ -77,7 +78,7 @@ test('when it goes off the holder is out, and the last one left wins', () => {
 
 test('players who are out cannot be given the bomb', () => {
   const game = setup(['a', 'b', 'c']);
-  until(game, () => potato(game).out.length === 1);
+  until(game, () => out(game).length === 1);
   giveOut(game);
   assert.equal(potato(game).holder, 'b');
   for (let i = 0; i < 60; i++) {
@@ -92,7 +93,7 @@ test('in practice the bomb goes off but nobody is out', () => {
   let bursts = 0;
   for (let i = 0; i < 1500; i++) { game.tick(); bursts += game.changes().bursts?.length ?? 0; }
   assert.ok(bursts >= 2);
-  assert.deepEqual(potato(game).out, []);
+  assert.deepEqual(out(game), []);
   assert.equal(game.finished, false);
 });
 
@@ -105,12 +106,12 @@ test('on your own there is no bomb', () => {
 test('arriving mid-round means watching until the next one', () => {
   const game = setup(['a', 'b']);
   game.addPlayer('early', 2);
-  assert.deepEqual(potato(game).out, [], 'before it starts there is still time');
+  assert.deepEqual(out(game), [], 'before it starts there is still time');
   game.tick();
   game.addPlayer('late', 3);
-  assert.deepEqual(potato(game).out, ['late']);
+  assert.deepEqual(out(game), ['late']);
   game.reset(true);
-  assert.deepEqual(potato(game).out, []);
+  assert.deepEqual(out(game), []);
 });
 
 test('if the holder leaves, someone else gets the bomb', () => {
@@ -143,9 +144,9 @@ test('the bomb hints that time is short without giving the moment away', () => {
   const game = setup(['a', 'b']);
   giveOut(game);
   const stages = new Set<number>();
-  until(game, () => { const p = potato(game); if (p.holder) stages.add(p.stage); return p.out.length === 1; });
+  until(game, () => { const p = potato(game); if (p.holder) stages.add(p.stage); return out(game).length === 1; });
   assert.deepEqual([...stages], [0, 1, 2]);
-  assert.deepEqual(Object.keys(potato(game)).sort(), ['holder', 'out', 'stage']);
+  assert.deepEqual(Object.keys(potato(game)).sort(), ['holder', 'stage']);
 });
 
 test('even with 8 players a round is over within two minutes', () => {

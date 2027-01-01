@@ -27,7 +27,7 @@ export const MAX_BOMBS = 3;
 export const INPUT_ALLOWANCE = 10;
 
 /** The mini-games. Each room is for one of them. */
-export const GAME_IDS = ['paint', 'potato'] as const;
+export const GAME_IDS = ['paint', 'potato', 'floor'] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 // Rooms
@@ -47,6 +47,15 @@ export const TIMINGS: Timings = {
   // Phones pause the page when you switch apps, as you do to send someone the link
   warmupHold: seconds(120),
 };
+
+// Falling floor: the floor is made of square slabs, this many tiles across.
+// Tiles numbered 1 to MAX_PLAYERS are paint, so these follow on from that.
+export const SLAB = 3;
+export const SOLID = 0;
+export const CRACKED = MAX_PLAYERS + 1;
+/** About to fall */
+export const SHAKING = MAX_PLAYERS + 2;
+export const GONE = MAX_PLAYERS + 3;
 
 // Chat
 export const CHAT_MAX = 200;

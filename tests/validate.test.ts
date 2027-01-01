@@ -45,5 +45,6 @@ test('inputs must be a short list of well-formed controls', () => {
 test('only games that exist can be chosen', () => {
   assert.equal(parseGame('paint'), 'paint');
   assert.equal(parseGame('potato'), 'potato');
+  assert.equal(parseGame('floor'), 'floor');
   for (const v of ['chess', '', 'toString', ...notStrings]) assert.equal(parseGame(v), null);
 });

@@ -56,6 +56,17 @@ A separate game with its own page and rooms. All of these rules are **(call)**.
 - Players who are out can still run about as ghosts. Anyone joining mid-round watches until the next one.
 - Warm-up is practice: the bomb goes off, but nobody is out.
 
+## Third mini-game: Falling Floor
+
+All of these rules are **(call)**.
+
+- The floor is 16 by 9 slabs, each 3 tiles wide, over a pit.
+- The first step on a slab cracks it, and a cracked slab holds while you cross it. Stepping on it again, or staying on it for 0.7 s, makes it shake for 0.6 s and then fall.
+- You fall when your middle is over a gap for more than 0.1 s, which forgives clipping a corner. Fall and you are out, and can run about as a ghost. The last one standing wins. If the last few fall at the same moment, they tie.
+- A dash is a jump: it clears one missing slab, and cracks nothing until you land.
+- Warm-up is practice: missing slabs grow back after 3 s, and anyone who falls is put back on a whole slab.
+- A simpler rule, where every slab fell after one step, was tried first. In simulated rounds it lasted only 8 to 13 s. With this one, rounds last about 20 to 25 s with 2 or 3 players and 11 s with 8.
+
 ## Rooms
 
 - 2 to 8 players, with a 4-letter code. Rooms are listed live in the lobby. Join from the list, by code, or through a `?room=CODE` link. **(call)**

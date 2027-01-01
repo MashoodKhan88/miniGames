@@ -66,7 +66,7 @@ input {
 /* The wall of tiles. Every cell is square, and big tiles cover several. */
 .wall-frame { container-type: inline-size; max-width: 88rem; margin: 0 auto; }
 .wall {
-  --columns: 8;
+  --columns: 9;
   --gap: 1rem;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
@@ -86,13 +86,11 @@ a.tile:hover { scale: 1.02; z-index: 1; }
 }
 .game-tile:hover .art-bomb { animation: shake 0.35s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes shake { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
-.how { grid-column: span 2; padding: 1rem 1.25rem; background: var(--ink); color: #fff; font-size: 0.92rem; line-height: 1.35; }
+.how { grid-column: span 3; padding: 0.8rem 1.25rem; background: var(--ink); color: #fff; font-size: 0.92rem; line-height: 1.35; }
 .how h2 { margin-bottom: 0.5rem; font-size: 1.1rem; }
 .how ol { display: grid; gap: 0.3rem; padding-left: 1.2rem; list-style: decimal; }
-.how-tall { grid-row: span 3; padding: 1.75rem 1.5rem; font-size: 1.15rem; }
-.how-tall h2 { margin-bottom: 1.25rem; font-size: 1.7rem; font-weight: 800; }
-.how-tall ol { gap: 1rem; }
-.friends { position: absolute; inset: auto 1rem 0; width: calc(100% - 2rem); }
+.how-alone { grid-column: 1 / -1; }
+.friends { position: absolute; inset: auto 1.25rem 0 auto; height: 88%; }
 .room-tile { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #fff; }
 .room-tile .art { min-height: 0; }
 .room-tile-text { display: grid; padding: 0.45rem 0.7rem 0.55rem; font-size: 0.82rem; line-height: 1.3; }
@@ -127,11 +125,17 @@ a.tile:hover { scale: 1.02; z-index: 1; }
 .rooms .button:hover { background: #ffd869; }
 .rooms .empty { margin-top: 0.4rem; }
 
-@media (max-width: 1240px) {
-  .wall { --columns: 4; }
+@media (max-width: 1300px) {
+  .wall { --columns: 6; }
   .game-tile { grid-area: span 2 / span 2; }
-  .how-tall { grid-area: span 1 / span 4; }
-  .friends { left: auto; width: min(20rem, 42%); }
+  .how { grid-column: span 2; }
+  .how-alone { grid-column: 1 / -1; }
+}
+@media (max-width: 1000px) {
+  .wall { --columns: 4; }
+  .how-alone { grid-area: span 2 / span 2; padding: 1.5rem; font-size: 1.1rem; }
+  .how-alone h2 { font-size: 1.5rem; }
+  .how-alone .friends { inset: auto 1rem 0; width: calc(100% - 2rem); height: auto; }
 }
 @media (max-width: 640px) {
   .bar { width: 100%; gap: 0.75rem; padding-left: 0.9rem; }
@@ -139,8 +143,8 @@ a.tile:hover { scale: 1.02; z-index: 1; }
   .logo { font-size: 1.1rem; }
   .bar input { flex: 1; width: 0; min-width: 0; padding: 0 0.7rem; }
   .wall { --columns: 2; --gap: 0.75rem; }
-  .friends { display: none; }
-  .how, .how-tall { grid-area: span 1 / span 2; padding: 1rem 1.25rem; font-size: 1rem; }
+  .how-alone .friends { display: none; }
+  .how, .how-alone { grid-area: span 1 / span 2; padding: 1rem 1.25rem; font-size: 1rem; }
   .how h2 { margin-bottom: 0.5rem; font-size: 1.3rem; }
   .about { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   .about .tile { aspect-ratio: 16 / 10; }

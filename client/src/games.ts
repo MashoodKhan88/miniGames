@@ -7,6 +7,8 @@ type GameInfo = {
   rules: string[];
   /** Shown while playing */
   hint: string;
+  /** Whether players go out one by one, rather than all playing to the end for points */
+  knockout: boolean;
 };
 
 /** What players are told about each game. */
@@ -20,6 +22,7 @@ export const GAMES: Record<GameId, GameInfo> = {
       'Run over a splat to burst it into a big circle of your colour.',
     ],
     hint: 'Cover the most floor in 60 seconds. Run over a splat to burst it in your colour.',
+    knockout: false,
   },
   potato: {
     name: 'Hot Potato',
@@ -30,5 +33,17 @@ export const GAMES: Record<GameId, GameInfo> = {
       'The last one in wins. It’s best with three or more.',
     ],
     hint: 'Touch someone to pass the bomb. Whoever has it when it goes off is out.',
+    knockout: true,
+  },
+  floor: {
+    name: 'Falling Floor',
+    pitch: 'Keep moving. The floor won’t hold you for long.',
+    rules: [
+      'Your first step on a slab cracks it. Step on it again, or stay on it, and it falls.',
+      'Fall into the pit and you’re out. The last one standing wins.',
+      'Dash to jump over a gap.',
+    ],
+    hint: 'Keep moving. Cracked slabs fall if you stay or step on them again. Dash to jump a gap.',
+    knockout: true,
   },
 };

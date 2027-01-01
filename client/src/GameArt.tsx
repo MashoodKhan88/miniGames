@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { GameId } from '../../shared/constants.ts';
 import { FLOOR, INK, PAINTS } from './paints.ts';
 
@@ -65,6 +66,31 @@ function PotatoArt() {
   );
 }
 
+function FloorArt() {
+  // Each slab: across, down, turn, size, and whether it is cracked
+  const slabs: [number, number, number, number, boolean][] = [
+    [75, 75, 0, 1, false], [225, 75, 0, 1, false], [375, 75, 0, 1, false], [525, 75, 0, 1, true],
+    [75, 225, 0, 1, false], [225, 225, 0, 1, true], [395, 245, 14, 0.72, true],
+    [75, 375, 0, 1, true], [215, 395, -18, 0.6, true], [530, 400, 24, 0.42, true],
+    [75, 525, 0, 1, false], [525, 540, 0, 1, false],
+  ];
+  return (
+    <>
+      <rect width="600" height="600" fill="#3b1f8f" />
+      {slabs.map(([x, y, turn, size, cracked]) => (
+        <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn}) scale(${size})`}>
+          <rect x="-70" y="-70" width="140" height="140" rx="18" fill={cracked ? '#d98a1c' : '#a9b5cf'} />
+          <rect x="-70" y="-70" width="140" height="122" rx="18" fill={cracked ? '#ffc861' : FLOOR} />
+          {cracked && <path d="M28 -66 L10 -22 L-8 -6 L-62 -18 M-8 -6 L8 24 L46 46" fill="none" stroke={INK} strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" />}
+        </g>
+      ))}
+      <Buddy x={470} y={330} r={58} color={PAINTS[5]} look={[-0.6, -0.8]} mood="gasp" />
+      <ellipse cx="225" cy="272" rx="78" ry="24" fill={INK} opacity="0.3" />
+      <Buddy x={232} y={175} r={104} color={PAINTS[6]} look={[0.8, 0.6]} mood="grin" />
+    </>
+  );
+}
+
 /** Three players looking up at whatever is above them. */
 export function FriendsArt() {
   return (
@@ -76,11 +102,14 @@ export function FriendsArt() {
   );
 }
 
+const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt };
+
 /** Decorative: whatever shows it also gives the game's name. */
 export function GameArt({ game }: { game: GameId }) {
+  const Picture = ART[game];
   return (
     <svg className="art" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {game === 'paint' ? <PaintArt /> : <PotatoArt />}
+      <Picture />
     </svg>
   );
 }

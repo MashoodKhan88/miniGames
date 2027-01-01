@@ -4,6 +4,7 @@ Real-time multiplayer mini-games for 2 to 8 people, in the browser. Pick one on 
 
 - **Paint Arena:** everyone leaves a trail of their colour, and painting over someone else's tiles takes them. Whoever owns the most floor after 60 seconds wins.
 - **Hot Potato:** one player has a bomb and passes it on by touching someone. Whoever has it when it goes off is out. The last one in wins.
+- **Falling Floor:** the first step on a slab cracks it. Step on it again, or stay on it, and it falls. Fall with it and you are out. Dash to jump over gaps. The last one standing wins.
 
 Built with React, Node.js, Socket.IO and the Canvas API, and written to be read: if you want to see how a real-time game works underneath, start with [How it works](#how-it-works).
 
@@ -81,7 +82,7 @@ Some smaller decisions worth a look:
 
 Each room is for one game. Rooms, chat and the list of open rooms know nothing about the rules of any game. A mini-game is a class that implements `MiniGame` in `server/games/types.ts`: add and remove players, take inputs, advance one tick, and report the state and scores.
 
-1. Write the rules in `server/games/`, with tests beside the others. `hotPotato.ts` is a good guide. `Runners` handles players and movement for you, and `Floor` handles paint.
+1. Write the rules in `server/games/`, with tests beside the others. `hotPotato.ts` is a good guide. `Runners` handles players and movement for you, `Floor` handles the tiles, and `Knockout` handles who is out in games where the last one in wins.
 2. Add its name to `GAME_IDS` in `constants.ts`. The type checker then points to the lists that need it: `server/games/index.ts` for the rules and `client/src/games.ts` for the name and instructions. The home page and the game's own page follow from those.
 3. Draw its cover in `client/src/GameArt.tsx`. If its name uses a letter that isn't in `LETTERS` in `TitleFloor.tsx`, add that too.
 4. If it needs to send something new, extend `GameSnapshot` and `GameTick` in `protocol.ts`, then draw it in `renderer.ts`.

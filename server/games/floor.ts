@@ -1,11 +1,11 @@
-import { GRID_H, GRID_W, MAX_PLAYERS } from '../../shared/constants.ts';
+import { GONE, GRID_H, GRID_W } from '../../shared/constants.ts';
 
-/** Who has painted which tile. Each tile is 0 when bare, otherwise a player's colour + 1. */
+/** What each tile is: 0 when bare, a player's colour + 1 when painted, or CRACKED, SHAKING or GONE. */
 export class Floor {
   static readonly size = GRID_W * GRID_H;
 
   #tiles: number[] = new Array(Floor.size).fill(0);
-  #counts: number[] = new Array(MAX_PLAYERS + 1).fill(0);
+  #counts: number[] = new Array(GONE + 1).fill(0);
   #changed = new Set<number>();
 
   /** Paints every tile whose centre is within `radius` of a point. */
@@ -15,6 +15,11 @@ export class Floor {
         if (Math.hypot(tx + 0.5 - cx, ty + 0.5 - cy) <= radius) this.#set(ty * GRID_W + tx, color + 1);
       }
     }
+  }
+
+  /** Sets every tile in a square, given its top left corner. */
+  fill(left: number, top: number, size: number, value: number): void {
+    for (let y = top; y < top + size; y++) for (let x = left; x < left + size; x++) this.#set(y * GRID_W + x, value);
   }
 
   /** Clears one player's paint, or everybody's. */

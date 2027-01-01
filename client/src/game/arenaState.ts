@@ -7,8 +7,10 @@ import type {
 export type PlayerView = {
   id: string; color: number; x: number; y: number; fx: number; fy: number;
   dashing: boolean; cooldown: number;
-  /** Hot potato: knocked out, and how urgent the bomb looks if they have it */
-  out: boolean; bomb: 0 | 1 | 2 | null;
+  /** Knocked out of this round */
+  out: boolean;
+  /** Hot potato: how urgent the bomb looks, if they have it */
+  bomb: 0 | 1 | 2 | null;
 };
 
 type Remote = { color: number; path: { time: number; frame: PlayerFrame }[] };
@@ -33,6 +35,8 @@ export class ArenaState {
   readonly selfId: string;
   floor = new Uint8Array(GRID_W * GRID_H);
   bombs: Bomb[] = [];
+  /** The ids of players who are out */
+  out: string[] = [];
   potato: PotatoState | null = null;
 
   #me: Mover = createMover(0, 0);
@@ -60,6 +64,7 @@ export class ArenaState {
     this.floor = Uint8Array.from(s.floor);
     this.#dirty = 'all';
     this.bombs = s.bombs;
+    this.out = s.out ?? [];
     this.potato = s.potato ?? null;
     this.#bursts = [];
     this.#frozen = s.frozen;
@@ -76,6 +81,7 @@ export class ArenaState {
       if (this.#dirty !== 'all') this.#dirty.add(t.tiles[i]!);
     }
     if (t.bombs) this.bombs = t.bombs;
+    if (t.out) this.out = t.out;
     if (t.potato) this.potato = t.potato;
     if (t.bursts) this.#bursts.push(...t.bursts);
     this.#frozen = t.frozen;
@@ -164,7 +170,7 @@ export class ArenaState {
   #toView(id: string, color: number, x: number, y: number, m: Mover): PlayerView {
     return {
       id, color, x, y, fx: m.fx, fy: m.fy, dashing: m.dashTicks > 0, cooldown: m.cooldown,
-      out: this.potato?.out.includes(id) ?? false,
+      out: this.out.includes(id),
       bomb: this.potato?.holder === id ? this.potato.stage : null,
     };
   }

@@ -19,7 +19,7 @@ export function Home({ net }: { net: NetState }) {
               <span className="tile-name">{GAMES[id].name}</span>
             </Link>
           ))}
-          <section className={rooms.length === 0 ? 'tile how how-tall' : 'tile how'}>
+          <section className={rooms.length === 0 ? 'tile how how-alone' : 'tile how'}>
             <h2>Play with friends</h2>
             <ol>
               <li>Pick a game and create a room</li>

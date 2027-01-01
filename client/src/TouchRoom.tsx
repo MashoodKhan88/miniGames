@@ -25,12 +25,12 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
 
   return (
     <main className="touch-room">
-      <Arena arena={arena} keys={keys} players={room.players} online={net.online} follow />
+      <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} follow />
       <TouchControls keys={keys} />
 
-      <Scoreboard room={room} scores={net.scores} selfId={selfId} potato={net.potato} />
+      <Scoreboard room={room} scores={net.scores} selfId={selfId} out={net.out} holder={net.holder} />
       <div className="top">
-        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} potato={net.potato} />
+        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} out={net.out} holder={net.holder} />
         {warmup && <div className="invite"><span className="room-code">{room.code}</span><CopyLink link={link} /></div>}
       </div>
       <div className="corner">

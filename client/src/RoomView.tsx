@@ -40,17 +40,17 @@ function DesktopRoom({ net, room, arena, selfId, keys, secondsLeft, link }: Room
           <span className="room-code">{room.code}</span>
           <CopyLink link={link} />
         </div>
-        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} potato={net.potato} />
+        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} out={net.out} holder={net.holder} />
         <button className="quiet" onClick={leaveRoom}>Leave room</button>
       </header>
 
       <div className="stage">
-        <Arena arena={arena} keys={keys} players={room.players} online={net.online} />
+        <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} />
         <Overlays room={room} secondsLeft={secondsLeft} online={net.online} />
       </div>
 
       <aside>
-        <Scoreboard room={room} scores={net.scores} selfId={selfId} potato={net.potato} />
+        <Scoreboard room={room} scores={net.scores} selfId={selfId} out={net.out} holder={net.holder} />
         <Chat messages={net.chat} />
       </aside>
 

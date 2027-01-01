@@ -26,18 +26,20 @@ export type PlayerFrame = Mover & { id: string; color: number; lastSeq: number }
 export type Bomb = { id: number; x: number; y: number };
 export type Burst = { x: number; y: number; color: number };
 
-/** Hot potato: who has the bomb, how urgent it looks, and who is out */
-export type PotatoState = { holder: string | null; stage: 0 | 1 | 2; out: string[] };
+/** Hot potato: who has the bomb, and how urgent it looks */
+export type PotatoState = { holder: string | null; stage: 0 | 1 | 2 };
 
 /** Everything needed to draw the floor from nothing. */
 export type GameSnapshot = {
   tick: number;
   frozen: boolean;
   players: PlayerFrame[];
-  /** One entry per tile: 0 is unpainted, otherwise colour + 1 */
+  /** One entry per tile: 0 is unpainted, otherwise colour + 1. Falling floor adds CRACKED, SHAKING and GONE. */
   floor: number[];
   bombs: Bomb[];
   scores: Record<string, number>;
+  /** In games with knockouts, the ids of players who are out */
+  out?: string[];
   potato?: PotatoState;
 };
 
@@ -51,6 +53,7 @@ export type GameTick = {
   bombs?: Bomb[];
   bursts?: Burst[];
   scores?: Record<string, number>;
+  out?: string[];
   potato?: PotatoState;
 };
 
