@@ -3,6 +3,7 @@ import type { RoomState } from '../../shared/protocol.ts';
 import { Arena } from './Arena.tsx';
 import { Chat } from './Chat.tsx';
 import type { ArenaState } from './game/arenaState.ts';
+import { GAMES } from './games.ts';
 import { KeyState } from './game/input.ts';
 import { leaveRoom, type NetState } from './net.ts';
 import { CopyLink, Overlays, Status, useSecondsLeft } from './RoomParts.tsx';
@@ -21,7 +22,7 @@ export function RoomView(props: Omit<RoomProps, 'keys' | 'secondsLeft' | 'link'>
   const [keys] = useState(() => new KeyState());
   const Room = useTouch() ? TouchRoom : DesktopRoom;
 
-  // On a phone you may have scrolled down the lobby to get here
+  // On a phone you may have scrolled down the page to get here
   // (In braces because newer browsers return a promise here, which React would
   // mistake for a clean-up function)
   useEffect(() => { scrollTo(0, 0); }, []);
@@ -35,10 +36,11 @@ function DesktopRoom({ net, room, arena, selfId, keys, secondsLeft, link }: Room
     <main className="room">
       <header>
         <div className="room-id">
+          <h1>{GAMES[room.game].name}</h1>
           <span className="room-code">{room.code}</span>
           <CopyLink link={link} />
         </div>
-        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} />
+        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} potato={net.potato} />
         <button className="quiet" onClick={leaveRoom}>Leave room</button>
       </header>
 
@@ -48,13 +50,13 @@ function DesktopRoom({ net, room, arena, selfId, keys, secondsLeft, link }: Room
       </div>
 
       <aside>
-        <Scoreboard room={room} scores={net.scores} selfId={selfId} />
+        <Scoreboard room={room} scores={net.scores} selfId={selfId} potato={net.potato} />
         <Chat messages={net.chat} />
       </aside>
 
       <p className="controls">
         Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys. Dash with <kbd>Space</kbd>.
-        Run over a splat to burst it in your colour.
+        {' '}{GAMES[room.game].hint}
       </p>
     </main>
   );

@@ -2,7 +2,7 @@ import {
   BOMB_RADIUS, DASH_COOLDOWN_TICKS, GRID_H, GRID_W, PLAYER_RADIUS,
 } from '../../../shared/constants.ts';
 import type { Bomb, Burst } from '../../../shared/protocol.ts';
-import { INK, PAINTS, PRIMER } from '../paints.ts';
+import { DANGER, INK, PAINTS, PRIMER } from '../paints.ts';
 import type { ArenaState, PlayerView } from './arenaState.ts';
 import { followCamera, wholeFloor, type Camera } from './camera.ts';
 import { FloorPainter } from './floorPainter.ts';
@@ -55,7 +55,7 @@ export class Renderer {
     this.#bursts = this.#bursts.filter((b) => now - b.start < BURST_MS);
     if (!this.#stillness.matches) for (const burst of this.#bursts) this.#drawBurst(burst, now);
 
-    for (const player of players) this.#drawPlayer(player, player.id === arena.selfId);
+    for (const player of players) this.#drawPlayer(player, player.id === arena.selfId, now);
     for (const player of players) this.#drawName(names.get(player.id) ?? '', player, scale);
 
     if (this.#map && this.#frame++ % MAP_EVERY_FRAMES === 0) this.#drawMap(this.#map, arena, players, camera);
@@ -71,8 +71,15 @@ export class Renderer {
     ctx.fillStyle = INK;
     for (const bomb of arena.bombs) ctx.fillRect(bomb.x - 0.7, bomb.y - 0.7, 1.4, 1.4);
     for (const p of players) {
+      if (p.out) continue;
       const isMe = p.id === arena.selfId;
       ctx.beginPath();
+      if (p.bomb !== null) {
+        ctx.fillStyle = DANGER;
+        ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+      }
       ctx.arc(p.x, p.y, isMe ? 2 : 1.5, 0, Math.PI * 2);
       ctx.fillStyle = PAINTS[p.color]!;
       ctx.strokeStyle = isMe ? INK : '#fff';
@@ -86,10 +93,18 @@ export class Renderer {
     ctx.strokeRect(camera.x, camera.y, this.#canvas.width / camera.scale, this.#canvas.height / camera.scale);
   }
 
-  #drawPlayer(p: PlayerView, isMe: boolean): void {
+  #drawPlayer(p: PlayerView, isMe: boolean, now: number): void {
     const ctx = this.#ctx;
     ctx.save();
     ctx.translate(p.x, p.y);
+    if (p.out) ctx.globalAlpha = 0.35;
+    if (p.bomb !== null) {
+      // A glow around whoever has it, so everyone can see who to run from
+      ctx.fillStyle = 'rgba(224, 36, 15, 0.28)';
+      ctx.beginPath();
+      ctx.arc(0, 0, PLAYER_RADIUS + 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     if (isMe) {
       // A ring that empties when you dash and fills as the next one charges
@@ -126,6 +141,33 @@ export class Renderer {
       ctx.arc(0.34, side, 0.12, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+    if (p.bomb !== null) this.#drawFuse(p.x + 0.85, p.y - 0.75, p.bomb, now);
+  }
+
+  /** The bomb being carried. It pulses faster, then turns red, as time runs out. */
+  #drawFuse(x: number, y: number, stage: 0 | 1 | 2, now: number): void {
+    const ctx = this.#ctx;
+    const beat = Math.sin(now / [200, 90, 45][stage]!);
+    ctx.save();
+    ctx.translate(x, y);
+    if (!this.#stillness.matches) ctx.scale(1 + beat * 0.1, 1 + beat * 0.1);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.14;
+    ctx.beginPath();
+    ctx.moveTo(0.3, -0.35);
+    ctx.quadraticCurveTo(0.45, -0.85, 0.8, -0.75);
+    ctx.stroke();
+    ctx.fillStyle = '#ffb60a';
+    ctx.beginPath();
+    ctx.arc(0.82, -0.75, 0.2 + 0.07 * beat, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = stage === 2 ? DANGER : INK;
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 

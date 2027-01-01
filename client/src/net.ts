@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import type { GameId } from '../../shared/constants.ts';
 import type {
-  ChatMessage, ClientToServer, Input, JoinReply, RoomState, RoomSummary, ServerToClient,
+  ChatMessage, ClientToServer, Input, JoinReply, PotatoState, RoomState, RoomSummary, ServerToClient,
 } from '../../shared/protocol.ts';
 import { ArenaState } from './game/arenaState.ts';
+import { gamePage, goTo, HOME, roomInUrl, roomPage } from './route.ts';
 
 /**
  * The connection to the server, and everything the screens need to know from it.
@@ -16,9 +18,10 @@ export type NetState = {
   online: boolean;
   /** Finding out whether a place from before a refresh is still ours */
   resuming: boolean;
-  lobby: RoomSummary[];
+  /** Null until the server has told us */
+  lobby: RoomSummary[] | null;
   lanOrigin: string | null;
-  /** Why we are back in the lobby, if it wasn't our choice */
+  /** Why we are out of the room, if it wasn't our choice */
   notice: string | null;
   playerId: string | null;
   arena: ArenaState | null;
@@ -26,13 +29,15 @@ export type NetState = {
   /** When this phase ends, on this computer's clock */
   phaseEndsAt: number | null;
   scores: Record<string, number>;
+  /** Hot potato only, and only updated when someone gains the bomb or is out */
+  potato: PotatoState | null;
   chat: ChatMessage[];
 };
 
-const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, chat: [] };
+const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, potato: null, chat: [] };
 
 let state: NetState = {
-  online: false, resuming: savedPlace() !== null, lobby: [], lanOrigin: null, notice: null, ...NO_ROOM,
+  online: false, resuming: savedPlace() !== null, lobby: null, lanOrigin: null, notice: null, ...NO_ROOM,
 };
 const listeners = new Set<() => void>();
 
@@ -67,11 +72,13 @@ socket.on('room', (room) => update({
 }));
 socket.on('snapshot', (snapshot) => {
   state.arena?.applySnapshot(snapshot, performance.now());
-  update({ scores: snapshot.scores });
+  update({ scores: snapshot.scores, potato: snapshot.potato ?? null });
 });
 socket.on('tick', (tick) => {
   state.arena?.applyTick(tick, performance.now());
   if (tick.scores) update({ scores: tick.scores });
+  const { potato } = tick;
+  if (potato && (potato.holder !== state.potato?.holder || potato.out.length !== state.potato.out.length)) update({ potato });
 });
 socket.on('chatHistory', (chat) => update({ chat }));
 socket.on('chat', (message) => update({ chat: [...state.chat, message].slice(-100) }));
@@ -82,7 +89,7 @@ socket.on('closed', (reason) => {
 
 function enterRoom(reply: Extract<JoinReply, { ok: true }>): void {
   savePlace({ code: reply.code, token: reply.token });
-  putCodeInUrl(reply.code);
+  goTo(roomPage(reply.code));
   update({
     ...NO_ROOM,
     online: true,
@@ -93,15 +100,25 @@ function enterRoom(reply: Extract<JoinReply, { ok: true }>): void {
   });
 }
 
+/** Back to the page of the game we were playing. */
 function exitRoom(): void {
+  const page = state.room ? gamePage(state.room.game) : HOME;
   savePlace(null);
-  putCodeInUrl(null);
   update(NO_ROOM);
+  goTo(page, { replace: true });
 }
 
+// The browser's back button leaves the room, and decides the page by itself
+addEventListener('popstate', () => {
+  if (!state.room || roomInUrl() === state.room.code) return;
+  socket.emit('leave');
+  savePlace(null);
+  update(NO_ROOM);
+});
+
 /** Each returns what went wrong, or null. */
-export const createRoom = (name: string): Promise<string | null> =>
-  new Promise((resolve) => socket.emit('create', name, (reply) => resolve(settle(reply))));
+export const createRoom = (name: string, game: GameId): Promise<string | null> =>
+  new Promise((resolve) => socket.emit('create', name, game, (reply) => resolve(settle(reply))));
 export const joinRoom = (code: string, name: string): Promise<string | null> =>
   new Promise((resolve) => socket.emit('join', code, name, (reply) => resolve(settle(reply))));
 export const startGame = (): Promise<string | null> =>
@@ -129,17 +146,11 @@ export function sendInputs(inputs: Input[]): void {
 type Place = { code: string; token: string };
 const PLACE_KEY = 'paint-arena:place';
 
-export const codeInUrl = (): string | null => new URLSearchParams(location.search).get('room');
-
-function putCodeInUrl(code: string | null): void {
-  history.replaceState(null, '', code ? `?room=${code}` : location.pathname);
-}
-
 function savedPlace(): Place | null {
   try {
     const place = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as Place | null;
     // Following a link to a different room means wanting that room instead
-    const wanted = codeInUrl()?.toUpperCase();
+    const wanted = roomInUrl();
     return place && (!wanted || wanted === place.code) ? place : null;
   } catch {
     return null;

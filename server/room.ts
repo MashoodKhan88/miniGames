@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
-  CHAT_BURST, CHAT_HISTORY, CHAT_WINDOW_TICKS, MAX_PLAYERS, MIN_PLAYERS,
+  CHAT_BURST, CHAT_HISTORY, CHAT_WINDOW_TICKS, type GameId, MAX_PLAYERS, MIN_PLAYERS,
   NAME_MAX, TICK_MS, TIMINGS, type Timings,
 } from '../shared/constants.ts';
 import type {
   ChatMessage, Input, Phase, RoomState, RoomSummary, RoundResult, ServerToClient,
 } from '../shared/protocol.ts';
+import { createGame } from './games/index.ts';
 import type { MiniGame } from './games/types.ts';
 
 type Event = keyof ServerToClient;
@@ -38,6 +39,7 @@ type Member = {
  */
 export class Room {
   readonly code: string;
+  readonly game: GameId;
 
   #game: MiniGame;
   #send: Send;
@@ -52,9 +54,10 @@ export class Room {
   #nextChatId = 1;
   #tick = 0;
 
-  constructor(code: string, options: { game: MiniGame; send: Send; timings?: Timings }) {
+  constructor(code: string, options: { game: GameId; send: Send; timings?: Timings }) {
     this.code = code;
-    this.#game = options.game;
+    this.game = options.game;
+    this.#game = createGame(options.game);
     this.#send = options.send;
     this.#timings = options.timings ?? TIMINGS;
   }
@@ -162,7 +165,8 @@ export class Room {
     this.#game.tick();
     this.#send.all('tick', this.#game.changes());
 
-    if (this.#phaseLeft !== null && --this.#phaseLeft <= 0) this.#advance();
+    const timeUp = this.#phaseLeft !== null && --this.#phaseLeft <= 0;
+    if (timeUp || (this.#phase === 'round' && this.#game.finished)) this.#advance();
   }
 
   #advance(): void {
@@ -179,8 +183,9 @@ export class Room {
 
   #enter(phase: Phase): void {
     this.#phase = phase;
-    this.#phaseLeft = phase === 'warmup' ? null : this.#timings[phase];
-    if (phase === 'countdown' || phase === 'warmup') this.#game.reset();
+    const endless = phase === 'warmup' || (phase === 'round' && !this.#game.timed);
+    this.#phaseLeft = endless ? null : this.#timings[phase as keyof Timings];
+    if (phase === 'countdown' || phase === 'warmup') this.#game.reset(phase === 'warmup');
     this.#game.setFrozen(phase === 'countdown' || phase === 'results');
     this.#send.all('snapshot', this.#game.snapshot());
     this.#announce();
@@ -211,6 +216,7 @@ export class Room {
     return {
       code: this.code,
       hostId: this.#host?.id ?? '',
+      game: this.game,
       phase: this.#phase,
       msLeft: this.#phaseLeft === null ? null : this.#phaseLeft * TICK_MS,
       players: this.#members.map(({ id, name, color, holdLeft }) => ({
@@ -230,6 +236,7 @@ export class Room {
       players: this.size,
       max: MAX_PLAYERS,
       phase: this.#phase,
+      game: this.game,
     };
   }
 

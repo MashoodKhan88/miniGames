@@ -8,7 +8,7 @@ import type { ClientToServer, JoinReply, ServerToClient } from '../shared/protoc
 import { lanOrigin } from './lan.ts';
 import type { Joined, Room, Send } from './room.ts';
 import { RoomManager } from './roomManager.ts';
-import { parseChat, parseCode, parseInputs, parseName } from './validate.ts';
+import { parseChat, parseCode, parseGame, parseInputs, parseName } from './validate.ts';
 
 export type App = { port: number; close(): Promise<void> };
 export type AppOptions = {
@@ -104,12 +104,14 @@ export async function createApp({ port, host, mode, timings }: AppOptions): Prom
       });
     };
 
-    on('create', (rawName, rawReply) => {
+    on('create', (rawName, rawGame, rawReply) => {
       const reply = replier<JoinReply>(rawReply);
       const name = parseName(rawName);
       if (!name) return reply({ ok: false, error: NO_NAME });
+      const game = parseGame(rawGame);
+      if (!game) return reply({ ok: false, error: 'There is no such game.' });
       leaveRoom(socket);
-      const room = rooms.create();
+      const room = rooms.create(game);
       if (!room) return reply({ ok: false, error: 'The server is full. Try again in a few minutes.' });
       takePlace(socket, room, room.join(name), reply);
     });

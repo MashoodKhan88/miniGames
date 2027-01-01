@@ -26,6 +26,10 @@ export const MAX_BOMBS = 3;
 // How many ticks' worth of late inputs a player may catch up on at once
 export const INPUT_ALLOWANCE = 10;
 
+/** The mini-games. Each room is for one of them. */
+export const GAME_IDS = ['paint', 'potato'] as const;
+export type GameId = (typeof GAME_IDS)[number];
+
 // Rooms
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;

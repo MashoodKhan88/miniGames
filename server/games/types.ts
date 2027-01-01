@@ -7,8 +7,8 @@ import type { GameSnapshot, GameTick, Input } from '../../shared/protocol.ts';
 export interface MiniGame {
   addPlayer(id: string, color: number): void;
   removePlayer(id: string): void;
-  /** Start afresh with the same players */
-  reset(): void;
+  /** Start afresh with the same players. In practice, during warm-up, nobody can lose. */
+  reset(practice: boolean): void;
   /** While frozen nobody moves and nothing scores */
   setFrozen(frozen: boolean): void;
   /** Queue controls from a player. They are applied by later ticks. */
@@ -22,4 +22,8 @@ export interface MiniGame {
   scores(): Record<string, number>;
   /** The most points there are to win, for turning scores into shares */
   readonly maxScore: number;
+  /** Whether a round lasts a set time, rather than until `finished` */
+  readonly timed: boolean;
+  /** Whether the round has been decided */
+  readonly finished: boolean;
 }

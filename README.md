@@ -1,6 +1,9 @@
-# Paint Arena
+# Mini Games
 
-A real-time multiplayer game for 2 to 8 people. Everyone runs around the same floor leaving a trail of their colour, and painting over someone else's tiles takes them. Whoever owns the most floor after 60 seconds wins.
+Real-time multiplayer mini-games for 2 to 8 people, in the browser. Pick one on the home page, create a room and send your friends the link:
+
+- **Paint Arena:** everyone leaves a trail of their colour, and painting over someone else's tiles takes them. Whoever owns the most floor after 60 seconds wins.
+- **Hot Potato:** one player has a bomb and passes it on by touching someone. Whoever has it when it goes off is out. The last one in wins.
 
 Built with React, Node.js, Socket.IO and the Canvas API, and written to be read: if you want to see how a real-time game works underneath, start with [How it works](#how-it-works).
 
@@ -14,7 +17,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:3000, type a name and create a room. To try it alone, open a second browser window and join your own room.
+Open http://localhost:3000, pick a game, type a name and create a room. To try it alone, open a second browser window and join your own room.
 
 **With a friend on the same wifi:** press "Copy link" in the room and send it to them. If it doesn't open, your computer's firewall is probably blocking Node; allow it on private networks.
 
@@ -69,18 +72,19 @@ The cost is delay. A key press has to reach the server and come back before you 
 Some smaller decisions worth a look:
 
 - Only tiles that changed are sent each tick. The whole floor is sent when you join or a new phase starts. (`changes` and `snapshot` in `paintArena.ts`)
-- Sending inputs faster doesn't make you faster, but a player whose messages arrive late and bunched can catch up. (`takeInputs` in `paintArena.ts`)
+- Sending inputs faster doesn't make you faster, but a player whose messages arrive late and bunched can catch up. (`takeInputs` in `runners.ts`)
 - Time is counted in ticks, never by the clock, so tests can play a whole round in milliseconds.
 - Positions skip React and go straight to the canvas. React only hears about things that change a few times a second. (`net.ts`)
 - Nothing a browser sends is trusted until it has been checked. (`validate.ts`)
 
 ## Add a mini-game
 
-Rooms, chat and the lobby know nothing about painting. A mini-game is a class that implements `MiniGame` in `server/games/types.ts`: add and remove players, take inputs, advance one tick, and report the state and scores.
+Each room is for one game. Rooms, chat and the list of open rooms know nothing about the rules of any game. A mini-game is a class that implements `MiniGame` in `server/games/types.ts`: add and remove players, take inputs, advance one tick, and report the state and scores.
 
-1. Write the rules in `server/games/`, using `paintArena.ts` as a guide, with tests beside the others.
-2. Create it in `roomManager.ts` in place of `PaintArena`, or let the host choose.
-3. If it needs to send something new, extend `GameSnapshot` and `GameTick` in `protocol.ts`, then draw it in `renderer.ts`.
+1. Write the rules in `server/games/`, with tests beside the others. `hotPotato.ts` is a good guide. `Runners` handles players and movement for you, and `Floor` handles paint.
+2. Add its name to `GAME_IDS` in `constants.ts`. The type checker then points to the lists that need it: `server/games/index.ts` for the rules and `client/src/games.ts` for the name and instructions. The home page and the game's own page follow from those.
+3. Draw its cover in `client/src/GameArt.tsx`. If its name uses a letter that isn't in `LETTERS` in `TitleFloor.tsx`, add that too.
+4. If it needs to send something new, extend `GameSnapshot` and `GameTick` in `protocol.ts`, then draw it in `renderer.ts`.
 
 ## Hosting
 

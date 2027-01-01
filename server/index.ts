@@ -12,7 +12,7 @@ if (!dev && !existsSync(new URL('../dist/index.html', import.meta.url))) {
 
 try {
   const app = await createApp({ port, mode: dev ? 'dev' : 'production' });
-  console.log(`\n  Paint Arena is running\n\n  On this computer:    http://localhost:${app.port}`);
+  console.log(`\n  Mini Games is running\n\n  On this computer:    http://localhost:${app.port}`);
   const lan = lanOrigin(app.port);
   if (lan) console.log(`  On the same network: ${lan}`);
   console.log('');

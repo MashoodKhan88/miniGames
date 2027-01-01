@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ChatMessage } from '../../shared/protocol.ts';
 import { Arena } from './Arena.tsx';
 import { Chat } from './Chat.tsx';
+import { GAMES } from './games.ts';
 import { canFullScreen, goFullScreen } from './fullScreen.ts';
 import { leaveRoom } from './net.ts';
 import { PAINTS } from './paints.ts';
@@ -27,9 +28,9 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
       <Arena arena={arena} keys={keys} players={room.players} online={net.online} follow />
       <TouchControls keys={keys} />
 
-      <Scoreboard room={room} scores={net.scores} selfId={selfId} />
+      <Scoreboard room={room} scores={net.scores} selfId={selfId} potato={net.potato} />
       <div className="top">
-        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} />
+        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} potato={net.potato} />
         {warmup && <div className="invite"><span className="room-code">{room.code}</span><CopyLink link={link} /></div>}
       </div>
       <div className="corner">
@@ -38,6 +39,7 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
       </div>
       {open === 'menu' && (
         <div className="menu">
+          <p>{GAMES[room.game].name}</p>
           <CopyLink link={link} />
           {canFullScreen() && <button onClick={() => { void goFullScreen(); setOpen(null); }}>Full screen</button>}
           <button onClick={leaveRoom}>Leave room</button>
@@ -46,7 +48,7 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
 
       <div className="feed">
         <RecentMessages messages={net.chat} />
-        {warmup && <p className="hint">Use the joystick to move. Run over a splat to burst it in your colour.</p>}
+        {warmup && <p className="hint">{GAMES[room.game].hint}</p>}
       </div>
       <Overlays room={room} secondsLeft={secondsLeft} online={net.online} />
 

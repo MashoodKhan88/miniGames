@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseChat, parseCode, parseInputs, parseName } from '../server/validate.ts';
+import { parseChat, parseCode, parseGame, parseInputs, parseName } from '../server/validate.ts';
 
 const notStrings = [undefined, null, 5, {}, [], () => {}];
 
@@ -40,4 +40,10 @@ test('inputs must be a short list of well-formed controls', () => {
   ];
   for (const v of bad) assert.equal(parseInputs([good, v]), null);
   for (const v of notStrings.filter((v) => !Array.isArray(v))) assert.equal(parseInputs(v), null);
+});
+
+test('only games that exist can be chosen', () => {
+  assert.equal(parseGame('paint'), 'paint');
+  assert.equal(parseGame('potato'), 'potato');
+  for (const v of ['chess', '', 'toString', ...notStrings]) assert.equal(parseGame(v), null);
 });

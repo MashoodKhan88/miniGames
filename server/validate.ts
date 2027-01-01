@@ -1,4 +1,4 @@
-import { CHAT_MAX, NAME_MAX, ROOM_CODE_LENGTH } from '../shared/constants.ts';
+import { CHAT_MAX, GAME_IDS, type GameId, NAME_MAX, ROOM_CODE_LENGTH } from '../shared/constants.ts';
 import type { Axis, Input } from '../shared/protocol.ts';
 
 // Anyone can send anything to a server. Each of these takes an unknown value
@@ -27,6 +27,10 @@ export function parseChat(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > CHAT_MAX * 2) return null;
   const text = clean(value);
   return text.length <= CHAT_MAX && VISIBLE.test(text) ? text : null;
+}
+
+export function parseGame(value: unknown): GameId | null {
+  return GAME_IDS.find((id) => id === value) ?? null;
 }
 
 export function parseInputs(value: unknown): Input[] | null {

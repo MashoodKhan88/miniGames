@@ -2,16 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.ts';
 import { RoomManager } from '../server/roomManager.ts';
-import { PaintArena } from '../server/games/paintArena.ts';
-import { MAX_ROOMS, TIMINGS } from '../shared/constants.ts';
+import { type GameId, MAX_ROOMS, TIMINGS } from '../shared/constants.ts';
 import type { ChatMessage } from '../shared/protocol.ts';
 
 type Sent = { to: string | null; event: string; payload: unknown };
 
-function setup(names: string[] = [], timings = TIMINGS) {
+function setup(names: string[] = [], timings = TIMINGS, game: GameId = 'paint') {
   const sent: Sent[] = [];
   const room = new Room('KTVB', {
-    game: new PaintArena(),
+    game,
     timings,
     send: {
       all: (event, payload) => sent.push({ to: null, event, payload }),
@@ -213,7 +212,7 @@ const quiet = { all: () => {}, one: () => {} };
 
 test('a room is removed once its last place is released', () => {
   const rooms = new RoomManager(() => quiet);
-  const room = rooms.create()!;
+  const room = rooms.create('paint')!;
   assert.match(room.code, /^[A-Z]{4}$/);
   const mia = must(room.join('Mia'));
   room.disconnect(mia.playerId);
@@ -225,20 +224,37 @@ test('a room is removed once its last place is released', () => {
 
 test('there is a limit on rooms', () => {
   const rooms = new RoomManager(() => quiet);
-  for (let i = 0; i < MAX_ROOMS; i++) must(rooms.create()!.join('x'));
-  assert.equal(rooms.create(), null);
+  for (let i = 0; i < MAX_ROOMS; i++) must(rooms.create('paint')!.join('x'));
+  assert.equal(rooms.create('paint'), null);
   assert.equal(rooms.summaries().length, MAX_ROOMS);
 });
 
 test('one broken room does not stop the others', (t) => {
   t.mock.method(console, 'error', () => {});
   const rooms = new RoomManager(() => quiet);
-  const broken = rooms.create()!;
+  const broken = rooms.create('paint')!;
   must(broken.join('Mia'));
   broken.tick = () => { throw new Error('boom'); };
-  const fine = rooms.create()!;
+  const fine = rooms.create('paint')!;
   const sam = must(fine.join('Sam'));
   rooms.tick();
   assert.ok(fine.scores()[sam.playerId]! > 0);
   assert.equal(rooms.get(broken.code), undefined);
+});
+
+test('hot potato has no clock and ends when one player is left', () => {
+  const { room, players: [mia] } = setup(['Mia', 'Sam'], TIMINGS, 'potato');
+  assert.equal(room.summary().game, 'potato');
+  room.start(mia!.playerId);
+  ticks(room, 90);
+  assert.equal(phase(room), 'round');
+  assert.equal(room.state().msLeft, null);
+  for (let i = 0; i < 1000 && phase(room) === 'round'; i++) room.tick();
+  assert.equal(phase(room), 'results');
+  const [first, second] = room.state().results!;
+  assert.deepEqual([first!.won, second!.won], [true, false]);
+  assert.equal(room.state().standings[0]!.wins, 1);
+  ticks(room, 240);
+  assert.equal(phase(room), 'warmup');
+  assert.equal(room.state().game, 'potato');
 });

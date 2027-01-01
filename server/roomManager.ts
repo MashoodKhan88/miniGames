@@ -1,7 +1,6 @@
 import { randomInt } from 'node:crypto';
-import { MAX_ROOMS, ROOM_CODE_LENGTH, type Timings } from '../shared/constants.ts';
+import { type GameId, MAX_ROOMS, ROOM_CODE_LENGTH, type Timings } from '../shared/constants.ts';
 import type { RoomSummary } from '../shared/protocol.ts';
-import { PaintArena } from './games/paintArena.ts';
 import { Room, type Send } from './room.ts';
 
 /** No vowels, so codes can't spell anything, and no letters that look like others */
@@ -19,7 +18,7 @@ export class RoomManager {
   }
 
   /** Returns null when the server is full. */
-  create(): Room | null {
+  create(game: GameId): Room | null {
     if (this.#rooms.size >= MAX_ROOMS) return null;
     let code: string;
     do {
@@ -27,7 +26,7 @@ export class RoomManager {
     } while (this.#rooms.has(code));
 
     const room = new Room(code, {
-      game: new PaintArena(),
+      game,
       send: this.#sendTo(code),
       ...(this.#timings && { timings: this.#timings }),
     });

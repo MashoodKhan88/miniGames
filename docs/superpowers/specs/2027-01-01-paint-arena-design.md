@@ -19,7 +19,6 @@ A personal project for trying something new: real-time multiplayer with WebSocke
 
 - Accounts, a database, or scores that survive a server restart
 - Sound, bots, matchmaking, or more than one server process
-- A second mini-game
 
 ## Anti-goals
 
@@ -46,6 +45,17 @@ The user left game and approach to Claude ("your pick").
 - Players pass through each other. This keeps movement prediction exact.
 - Score is your share of all floor tiles. The highest share after 60 s wins; a tie is a shared win.
 
+## Second mini-game: Hot potato (added after the first version)
+
+A separate game with its own page and rooms. All of these rules are **(call)**.
+
+- One player has a bomb. Touching someone passes it, then nobody can pass it for 0.7 s, which gives time to get away.
+- The fuse is random: 10 to 15 s, or 7 to 11 s with 4 or more players left. Players see it pulse faster below 5 s and turn red below 2 s. The exact time is never sent to browsers.
+- Whoever has it when it goes off is out. The next bomb comes 1.5 s later. The last player left wins, so there is no clock.
+- The holder is 20% faster, or a runner could keep away for ever.
+- Players who are out can still run about as ghosts. Anyone joining mid-round watches until the next one.
+- Warm-up is practice: the bomb goes off, but nobody is out.
+
 ## Rooms
 
 - 2 to 8 players, with a 4-letter code. Rooms are listed live in the lobby. Join from the list, by code, or through a `?room=CODE` link. **(call)**
@@ -70,16 +80,19 @@ The user left game and approach to Claude ("your pick").
 
 ## Screens
 
-Lobby:
+Home (added with the second game): one shared space for every game, as a wall of picture tiles in the style of poki.com, which the user gave as the reference. Rooms that can be joined are small tiles on the same wall.
 
 ```
- PAINT ARENA
- Your name [ Mia          ]     Have a code? [ ____ ] [Join]
-
- Open rooms                                    [Create room]
-   KTVB   Sam's room     3/8   round on        [Join]
-   WQPL   Lee's room     1/8   warming up      [Join]
+              [ Mini Games   [room code] [Join] ]
+ ┌───────────────┐ ┌───────────────┐ ┌──────────────┐
+ │               │ │               │ │ how to play  │
+ │    (cover)    │ │    (cover)    │ └──────────────┘
+ │               │ │               │ ┌─────┐ ┌──────┐
+ │  Paint Arena  │ │  Hot Potato   │ │ Sam │ │ Lee  │
+ └───────────────┘ └───────────────┘ └─────┘ └──────┘
 ```
+
+Each game then has its own page (`?game=potato`) with its rules, "Create a room" and its open rooms. A room is for one game for as long as it lasts. An invitation (`?room=KTVB`) says which game and whose room it is before asking for a name. The browser's back button works throughout, and leaves the room if you are in one.
 
 Room:
 

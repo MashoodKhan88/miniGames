@@ -1,9 +1,9 @@
 {
-  "name": "Paint Arena",
-  "short_name": "Paint Arena",
+  "name": "Mini Games",
+  "short_name": "Mini Games",
   "start_url": "/",
   "display": "fullscreen",
-  "background_color": "#dce3ec",
-  "theme_color": "#dce3ec",
+  "background_color": "#ffca3a",
+  "theme_color": "#ffca3a",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

@@ -10,6 +10,8 @@ const LETTERS: Record<string, string[]> = {
   T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..'],
   R: ['####', '#..#', '####', '#.#.', '#.##', '#..#'],
   E: ['####', '#...', '###.', '#...', '#...', '####'],
+  H: ['#..#', '#..#', '####', '#..#', '#..#', '#..#'],
+  O: ['####', '#..#', '#..#', '#..#', '#..#', '####'],
 };
 /** Tiles your pointer paints go back to the title after this long */
 const DRY_MS = 3500;
@@ -39,21 +41,19 @@ function layOut(lines: string[]): Title {
   return { w, h, tiles };
 }
 
-const WIDE = layOut(['PAINT ARENA']);
-const NARROW = layOut(['PAINT', 'ARENA']);
-
-/** The game's name, painted on a floor you can paint over. */
-export function TitleFloor() {
+/** A game's name, painted on a floor you can paint over. New letters need adding to LETTERS. */
+export function TitleFloor({ text }: { text: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = ref.current!;
+    const words = text.toUpperCase();
     const narrow = matchMedia('(max-width: 640px)');
     let stop = () => {};
 
     const begin = () => {
       stop();
-      const { w, h, tiles } = narrow.matches ? NARROW : WIDE;
+      const { w, h, tiles } = layOut(narrow.matches ? words.split(' ') : [words]);
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const painter = new FloorPainter(w, h);
       const floor = new Uint8Array(w * h);
@@ -117,11 +117,11 @@ export function TitleFloor() {
       stop();
       narrow.removeEventListener('change', begin);
     };
-  }, []);
+  }, [text]);
 
   return (
     <h1 className="title">
-      <span className="visually-hidden">Paint Arena</span>
+      <span className="visually-hidden">{text}</span>
       <canvas ref={ref} aria-hidden="true" />
     </h1>
   );

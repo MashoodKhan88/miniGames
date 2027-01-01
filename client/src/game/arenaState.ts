@@ -1,12 +1,14 @@
 import { GRID_H, GRID_W, INTERPOLATION_MS, TICK_MS } from '../../../shared/constants.ts';
 import { createMover, stepMover } from '../../../shared/movement.ts';
 import type {
-  Axis, Bomb, Burst, GameSnapshot, GameTick, Input, Mover, PlayerFrame,
+  Axis, Bomb, Burst, GameSnapshot, GameTick, Input, Mover, PlayerFrame, PotatoState,
 } from '../../../shared/protocol.ts';
 
 export type PlayerView = {
   id: string; color: number; x: number; y: number; fx: number; fy: number;
   dashing: boolean; cooldown: number;
+  /** Hot potato: knocked out, and how urgent the bomb looks if they have it */
+  out: boolean; bomb: 0 | 1 | 2 | null;
 };
 
 type Remote = { color: number; path: { time: number; frame: PlayerFrame }[] };
@@ -31,6 +33,7 @@ export class ArenaState {
   readonly selfId: string;
   floor = new Uint8Array(GRID_W * GRID_H);
   bombs: Bomb[] = [];
+  potato: PotatoState | null = null;
 
   #me: Mover = createMover(0, 0);
   #myColor: number | null = null;
@@ -57,6 +60,7 @@ export class ArenaState {
     this.floor = Uint8Array.from(s.floor);
     this.#dirty = 'all';
     this.bombs = s.bombs;
+    this.potato = s.potato ?? null;
     this.#bursts = [];
     this.#frozen = s.frozen;
     this.#remotes.clear();
@@ -72,6 +76,7 @@ export class ArenaState {
       if (this.#dirty !== 'all') this.#dirty.add(t.tiles[i]!);
     }
     if (t.bombs) this.bombs = t.bombs;
+    if (t.potato) this.potato = t.potato;
     if (t.bursts) this.#bursts.push(...t.bursts);
     this.#frozen = t.frozen;
     this.#applyFrames(t.players, t.tick, now);
@@ -94,12 +99,12 @@ export class ArenaState {
     const time = now - (this.#clockOffset ?? 0) - INTERPOLATION_MS;
     for (const [id, remote] of this.#remotes) {
       const { x, y, frame } = pointOnPath(remote.path, time);
-      views.push(toView(id, remote.color, x, y, frame));
+      views.push(this.#toView(id, remote.color, x, y, frame));
     }
     if (this.#myColor !== null) {
       const x = mix(this.#previous.x, this.#me.x, alpha) + this.#offset.x;
       const y = mix(this.#previous.y, this.#me.y, alpha) + this.#offset.y;
-      views.push(toView(this.selfId, this.#myColor, x, y, this.#me));
+      views.push(this.#toView(this.selfId, this.#myColor, x, y, this.#me));
     }
     return views;
   }
@@ -141,8 +146,8 @@ export class ArenaState {
     // we have used. Carry on from there, or it would ignore us as out of date.
     this.#seq = Math.max(this.#seq, frame.lastSeq);
     this.#pending = this.#pending.filter((input) => input.seq > frame.lastSeq);
-    const { x, y, fx, fy, dashTicks, cooldown } = frame;
-    const corrected: Mover = { x, y, fx, fy, dashTicks, cooldown };
+    const { x, y, fx, fy, dashTicks, cooldown, speed } = frame;
+    const corrected: Mover = { x, y, fx, fy, dashTicks, cooldown, speed };
     if (!this.#frozen) for (const input of this.#pending) stepMover(corrected, input);
 
     const dx = this.#me.x - corrected.x;
@@ -154,6 +159,14 @@ export class ArenaState {
     this.#offset.x += dx;
     this.#offset.y += dy;
     if (Math.hypot(this.#offset.x, this.#offset.y) > MAX_EASED_TILES) this.#offset = { x: 0, y: 0 };
+  }
+
+  #toView(id: string, color: number, x: number, y: number, m: Mover): PlayerView {
+    return {
+      id, color, x, y, fx: m.fx, fy: m.fy, dashing: m.dashTicks > 0, cooldown: m.cooldown,
+      out: this.potato?.out.includes(id) ?? false,
+      bomb: this.potato?.holder === id ? this.potato.stage : null,
+    };
   }
 
   /**
@@ -173,10 +186,6 @@ function pointOnPath(path: Remote['path'], time: number): { x: number; y: number
   const from = path[next - 1]!;
   const t = (time - from.time) / (path[next]!.time - from.time);
   return { x: mix(from.frame.x, frame.x, t), y: mix(from.frame.y, frame.y, t), frame };
-}
-
-function toView(id: string, color: number, x: number, y: number, m: Mover): PlayerView {
-  return { id, color, x, y, fx: m.fx, fy: m.fy, dashing: m.dashTicks > 0, cooldown: m.cooldown };
 }
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;

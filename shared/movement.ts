@@ -5,7 +5,7 @@ import {
 import type { Input, Mover } from './protocol.ts';
 
 export function createMover(x: number, y: number): Mover {
-  return { x, y, fx: 1, fy: 0, dashTicks: 0, cooldown: 0 };
+  return { x, y, fx: 1, fy: 0, dashTicks: 0, cooldown: 0, speed: 1 };
 }
 
 /**
@@ -29,7 +29,7 @@ export function stepMover(m: Mover, input: Input): void {
   }
 
   if (moving || m.dashTicks > 0) {
-    const speed = PLAYER_SPEED * (m.dashTicks > 0 ? DASH_MULTIPLIER : 1);
+    const speed = PLAYER_SPEED * m.speed * (m.dashTicks > 0 ? DASH_MULTIPLIER : 1);
     m.x = clamp(m.x + (m.fx * speed) / TICK_RATE, PLAYER_RADIUS, GRID_W - PLAYER_RADIUS);
     m.y = clamp(m.y + (m.fy * speed) / TICK_RATE, PLAYER_RADIUS, GRID_H - PLAYER_RADIUS);
   }

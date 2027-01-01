@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { io, type Socket } from 'socket.io-client';
 import { createApp, type App } from '../server/app.ts';
 import { lanOrigin } from '../server/lan.ts';
+import type { GameId } from '../shared/constants.ts';
 import type {
   ClientToServer, GameSnapshot, GameTick, JoinReply, RoomState, RoomSummary, ServerToClient,
 } from '../shared/protocol.ts';
@@ -45,7 +46,7 @@ class Player {
     });
     open.push(this);
   }
-  create = (name: string) => new Promise<JoinReply>((r) => this.socket.emit('create', name, r));
+  create = (name: string, game: GameId = 'paint') => new Promise<JoinReply>((r) => this.socket.emit('create', name, game, r));
   join = (code: string, name: string) => new Promise<JoinReply>((r) => this.socket.emit('join', code, name, r));
   resume = (code: string, token: string) => new Promise<JoinReply>((r) => this.socket.emit('resume', code, token, r));
   start = () => new Promise<string | null>((r) => this.socket.emit('start', r));
@@ -119,6 +120,22 @@ test('opening the same place twice hands it to the newer connection', async () =
   mia.socket.disconnect();
   await until('time to pass', () => (second.last?.tick ?? 0) > 50);
   assert.equal(second.room!.players.find((p) => p.id === playerId)!.connected, true);
+});
+
+test('a room plays the game it was made for, and the lobby says which', async () => {
+  const watcher = new Player();
+  const mia = new Player();
+  const { code } = must(await mia.create('Mia', 'potato'));
+  await until('snapshot', () => mia.last !== null);
+  assert.equal(mia.room!.game, 'potato');
+  assert.ok(mia.last!.potato);
+  await until('room to be listed', () => watcher.lobby.some((r) => r.code === code && r.game === 'potato'));
+});
+
+test('a room for a game that does not exist is refused', async () => {
+  const reply = await new Player().create('Mia', 'chess' as GameId);
+  assert.ok(!reply.ok);
+  assert.match(reply.error, /no such game/i);
 });
 
 test('a place that has expired is refused', async () => {

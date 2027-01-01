@@ -1,5 +1,7 @@
 // Every message that crosses the network, in one place.
 
+import type { GameId } from './constants.ts';
+
 export type Axis = -1 | 0 | 1;
 
 /** One tick of a player's controls. `seq` counts up so the server can say how far it got. */
@@ -14,6 +16,8 @@ export type Mover = {
   fy: number;
   dashTicks: number;
   cooldown: number;
+  /** Normally 1. Some mini-games make a player faster. */
+  speed: number;
 };
 
 // --- The game on the floor ---------------------------------------------------
@@ -21,6 +25,9 @@ export type Mover = {
 export type PlayerFrame = Mover & { id: string; color: number; lastSeq: number };
 export type Bomb = { id: number; x: number; y: number };
 export type Burst = { x: number; y: number; color: number };
+
+/** Hot potato: who has the bomb, how urgent it looks, and who is out */
+export type PotatoState = { holder: string | null; stage: 0 | 1 | 2; out: string[] };
 
 /** Everything needed to draw the floor from nothing. */
 export type GameSnapshot = {
@@ -31,6 +38,7 @@ export type GameSnapshot = {
   floor: number[];
   bombs: Bomb[];
   scores: Record<string, number>;
+  potato?: PotatoState;
 };
 
 /** What changed since the previous tick. */
@@ -43,6 +51,7 @@ export type GameTick = {
   bombs?: Bomb[];
   bursts?: Burst[];
   scores?: Record<string, number>;
+  potato?: PotatoState;
 };
 
 // --- Rooms -------------------------------------------------------------------
@@ -56,6 +65,7 @@ export type RoundResult = { id: string; name: string; color: number; share: numb
 export type RoomState = {
   code: string;
   hostId: string;
+  game: GameId;
   phase: Phase;
   /** Time left in this phase, or null if it doesn't end by itself */
   msLeft: number | null;
@@ -64,7 +74,7 @@ export type RoomState = {
   results: RoundResult[] | null;
 };
 
-export type RoomSummary = { code: string; host: string; players: number; max: number; phase: Phase };
+export type RoomSummary = { code: string; host: string; players: number; max: number; phase: Phase; game: GameId };
 
 /** `from` is null for system lines such as "Sam joined". */
 export type ChatMessage = { id: number; from: { name: string; color: number } | null; text: string };
@@ -88,7 +98,7 @@ export type ServerToClient = {
 };
 
 export type ClientToServer = {
-  create: (name: string, reply: (r: JoinReply) => void) => void;
+  create: (name: string, game: GameId, reply: (r: JoinReply) => void) => void;
   join: (code: string, name: string, reply: (r: JoinReply) => void) => void;
   resume: (code: string, token: string, reply: (r: JoinReply) => void) => void;
   leave: () => void;
