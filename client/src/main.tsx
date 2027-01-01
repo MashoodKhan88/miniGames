@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/rubik/wght.css';
+import '@fontsource/lilita-one/latin.css';
 import './styles.css';
 import { App } from './App.tsx';
 

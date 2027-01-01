@@ -7,6 +7,7 @@ import type { ArenaState, PlayerView } from './arenaState.ts';
 import { followCamera, sharpness, wholeFloor, type Camera } from './camera.ts';
 import { createGround, type Ground } from './ground.ts';
 import { Particles } from './particles.ts';
+import { drawSnakeBody, drawTongue } from './snake.ts';
 import { disc, drawTexture, makeTexture, type Texture } from './texture.ts';
 
 const BURST_MS = 450;
@@ -26,6 +27,7 @@ const WOBBLE_MS = 380;
 const WOBBLE_REACH = 2.6;
 const DUST: Record<GameId, string[]> = {
   paint: ['#fff', '#e5d6c0'], potato: ['#fff', '#f0d6bf'], floor: ['#c9cfdb', '#9aa3b5'], sumo: ['#fbe6bd', '#d9ae6c'],
+  snake: ['#f3ffd9', '#9cc46a'],
 };
 /** What flies up when a player falls */
 const SPLASH: Partial<Record<GameId, string[]>> = { floor: ['#ffd257', '#ff8a2a', '#ff4a1c'], sumo: ['#fff', '#bfe9fa', '#7fd0ee'] };
@@ -99,7 +101,8 @@ export class Renderer {
     this.#bursts = this.#bursts.filter((b) => now - b.start < (this.#falls && !b.hit ? FALL_MS : BURST_MS));
     if (!still) for (const burst of this.#bursts) if (!burst.hit) this.#drawBurst(burst, now);
 
-    for (const player of players) this.#drawShadow(player, now);
+    for (const { body, color } of players) if (body) drawSnakeBody(ctx, body, PAINTS[color]!);
+    for (const player of players) if (!player.body) this.#drawShadow(player, now);
     this.#dust.draw(ctx, now);
     for (const player of players) this.#drawPlayer(player, player.id === arena.selfId, now);
     for (const burst of this.#bursts) if (burst.hit) this.#drawHit(burst, now);
@@ -191,6 +194,13 @@ export class Renderer {
     for (const p of players) {
       if (p.out) continue;
       const isMe = p.id === arena.selfId;
+      if (p.body) {
+        ctx.beginPath();
+        for (const { x, y } of p.body) ctx.lineTo(x, y);
+        ctx.strokeStyle = PAINTS[p.color]!;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
       ctx.beginPath();
       if (p.bomb !== null) {
         ctx.fillStyle = DANGER;
@@ -259,6 +269,7 @@ export class Renderer {
       const wobble = 0.28 * (1 - sinceKnock / WOBBLE_MS) * Math.cos(sinceKnock / 45);
       ctx.scale(1 - wobble, 1 + wobble);
     }
+    if (p.body) drawTongue(ctx, this.#stillness.matches ? 0 : now);
     // The light stays above them, whichever way they face
     ctx.rotate(-facing);
     drawTexture(ctx, this.#bodies[p.color]!);

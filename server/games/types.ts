@@ -22,7 +22,7 @@ export interface MiniGame {
   scores(): Record<string, number>;
   /** The most points there are to win, for turning scores into shares */
   readonly maxScore: number;
-  /** Whether a round lasts a set time, rather than until `finished` */
+  /** Whether a round has a time limit. Either way, it ends early once `finished`. */
   readonly timed: boolean;
   /** Whether the round has been decided */
   readonly finished: boolean;

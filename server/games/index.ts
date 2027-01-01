@@ -2,6 +2,7 @@ import type { GameId } from '../../shared/constants.ts';
 import { FallingFloor } from './fallingFloor.ts';
 import { HotPotato } from './hotPotato.ts';
 import { PaintArena } from './paintArena.ts';
+import { SnakeArena } from './snakeArena.ts';
 import { SumoBump } from './sumoBump.ts';
 import type { MiniGame } from './types.ts';
 
@@ -11,6 +12,7 @@ const GAMES: Record<GameId, () => MiniGame> = {
   potato: () => new HotPotato(),
   floor: () => new FallingFloor(),
   sumo: () => new SumoBump(),
+  snake: () => new SnakeArena(),
 };
 
 export const createGame = (id: GameId): MiniGame => GAMES[id]();

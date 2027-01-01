@@ -6,6 +6,7 @@ Real-time multiplayer mini-games for 2 to 8 people, in the browser. Pick one on 
 - **Hot Potato:** one player has a bomb and passes it on by touching someone. Whoever has it when it goes off is out. The last one in wins.
 - **Sumo Bump:** dash into people to knock them off a ring that keeps shrinking. The last one on it wins.
 - **Falling Floor:** the first step on a slab cracks it. Step on it again, or stay on it, and it falls. Fall with it and you are out. Dash to jump over gaps. The last one standing wins.
+- **Snake Arena:** eat berries to grow. Run into another snake or the hedge and you are out. The last one in wins, or the longest after 60 seconds.
 
 Built with React, Node.js, Socket.IO and the Canvas API, and written to be read: if you want to see how a real-time game works underneath, start with [How it works](#how-it-works).
 
@@ -48,6 +49,7 @@ shared/            Used by both sides
   constants.ts       Every number that shapes the game
   protocol.ts        Every message that crosses the network
   movement.ts        Moves one player by one tick
+  trail.ts           The path behind a snake's head, which is its body
 server/
   app.ts             Connections, and the clock that drives every room
   room.ts            People, host, phases, chat, standings

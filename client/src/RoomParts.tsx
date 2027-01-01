@@ -18,7 +18,8 @@ export function Status({ room, selfId, secondsLeft, out, holder }: StatusProps) 
     const left = room.players.length - out.length;
     if (holder === selfId) return <p className="status danger" role="alert">You have the bomb! Touch someone</p>;
     if (out.includes(selfId)) return <p className="status">You’re out. {left} still in</p>;
-    return <p className="status">{left} still in</p>;
+    // Games without a time limit end when there is one player left
+    if (room.msLeft === null) return <p className="status">{left} still in</p>;
   }
   if (room.phase === 'round') {
     return (

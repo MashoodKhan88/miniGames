@@ -50,7 +50,7 @@ function DesktopRoom({ net, room, arena, selfId, keys, secondsLeft, link }: Room
       </div>
 
       <aside>
-        <Scoreboard room={room} scores={net.scores} selfId={selfId} out={net.out} holder={net.holder} />
+        <Scoreboard room={room} scores={net.scores} lengths={net.lengths} selfId={selfId} out={net.out} holder={net.holder} />
         <Chat messages={net.chat} />
       </aside>
 

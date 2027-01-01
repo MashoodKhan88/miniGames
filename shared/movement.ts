@@ -16,11 +16,11 @@ export function createMover(x: number, y: number): Mover {
  * identical arithmetic, the prediction is normally exactly right.
  */
 export function stepMover(m: Mover, input: Input): void {
-  const moving = input.dx !== 0 || input.dy !== 0;
-  if (moving) {
+  const steering = input.dx !== 0 || input.dy !== 0;
+  const moving = steering || m.turn !== undefined;
+  if (steering) {
     const length = Math.hypot(input.dx, input.dy);
-    m.fx = input.dx / length;
-    m.fy = input.dy / length;
+    face(m, input.dx / length, input.dy / length);
   }
 
   if (input.dash && m.cooldown === 0) {
@@ -43,6 +43,23 @@ export function stepMover(m: Mover, input: Input): void {
   m.vy *= left;
   if (m.dashTicks > 0) m.dashTicks--;
   if (m.cooldown > 0) m.cooldown--;
+}
+
+/** Faces a new way: at once, or for a snake, only as far as it can turn. */
+function face(m: Mover, x: number, y: number): void {
+  const turn = m.turn ?? Math.PI;
+  if (m.fx * x + m.fy * y >= Math.cos(turn)) {
+    m.fx = x;
+    m.fy = y;
+    return;
+  }
+  // Whichever way round is shorter
+  const angle = m.fx * y - m.fy * x >= 0 ? turn : -turn;
+  const fx = m.fx * Math.cos(angle) - m.fy * Math.sin(angle);
+  const fy = m.fx * Math.sin(angle) + m.fy * Math.cos(angle);
+  const length = Math.hypot(fx, fy);
+  m.fx = fx / length;
+  m.fy = fy / length;
 }
 
 function clamp(value: number, min: number, max: number): number {

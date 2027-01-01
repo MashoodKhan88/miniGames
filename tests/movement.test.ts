@@ -82,3 +82,17 @@ test('a push fades away, and steering comes back as it does', () => {
   stepMover(pushed, { seq: 1, dx: -1, dy: 0, dash: false });
   assert.ok(Math.abs(x - pushed.x - 0.3) < 1e-9, 'full speed again');
 });
+
+test('a snake turns in a curve, and can’t double back on the spot', () => {
+  const m = { ...createMover(20, 13), turn: 0.15 };
+  stepMover(m, { seq: 1, dx: -1, dy: 0, dash: false });
+  assert.ok(m.fx > 0.9 && m.x > 20, 'still going the way it was');
+  for (let i = 0; i < 30; i++) stepMover(m, { seq: 2 + i, dx: -1, dy: 0, dash: false });
+  assert.ok(Math.abs(m.fx + 1) < 1e-9 && Math.abs(m.fy) < 1e-9, 'and settles exactly on the new direction');
+});
+
+test('a snake never stops', () => {
+  const m = { ...createMover(20, 13), turn: 0.15 };
+  for (let i = 0; i < 10; i++) stepMover(m, { seq: i, dx: 0, dy: 0, dash: false });
+  assert.ok(m.x > 22);
+});

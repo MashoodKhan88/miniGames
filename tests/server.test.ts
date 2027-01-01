@@ -27,6 +27,7 @@ class Player {
   socket: Socket<ServerToClient, ClientToServer>;
   room: RoomState | null = null;
   lobby: RoomSummary[] = [];
+  online = 0;
   floor: number[] = [];
   scores: Record<string, number> = {};
   last: GameSnapshot | GameTick | null = null;
@@ -37,6 +38,7 @@ class Player {
     this.socket = io(`http://127.0.0.1:${app.port}`, { transports: ['websocket'], forceNew: true });
     this.socket.on('room', (r) => { this.room = r; });
     this.socket.on('lobby', (l) => { this.lobby = l; });
+    this.socket.on('online', (n) => { this.online = n; });
     this.socket.on('closed', (r) => { this.closed = r; });
     this.socket.on('snapshot', (s) => { this.floor = s.floor; this.scores = s.scores; this.last = s; });
     this.socket.on('tick', (t) => {
@@ -91,6 +93,20 @@ test('rooms appear in the lobby and go when everyone leaves', async () => {
   await until('room to be listed', () => watcher.lobby.some((r) => r.code === code && r.host === 'Mia'));
   mia.socket.emit('leave');
   await until('room to go', () => !watcher.lobby.some((r) => r.code === code));
+});
+
+test('the lobby hears how many people are online, including those in rooms', async () => {
+  const watcher = new Player();
+  await until('the first count', () => watcher.online > 0);
+  const before = watcher.online;
+  const other = new Player();
+  await until('one more', () => watcher.online === before + 1);
+  await other.create('Ana');
+  const late = new Player();
+  await until('someone in a room still counts', () => watcher.online === before + 2 && late.online === before + 2);
+  other.socket.disconnect();
+  late.socket.disconnect();
+  await until('they are gone', () => watcher.online === before);
 });
 
 test('a dropped player resumes, is told where numbering got to, and can move', async () => {

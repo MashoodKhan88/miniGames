@@ -79,9 +79,22 @@ All of these rules are **(call)**.
 - Warm-up is practice: the ring stays whole, and anyone who falls is put back.
 - The push is part of `Mover`, so browsers predict it like any other movement. The bump itself is decided by the server.
 
+## Fifth mini-game: Snake Arena
+
+All of these rules are **(call)**.
+
+- Snakes never stop, move at 80% of the usual speed, and turn in a curve: about 3 or 4 tiles across at the tightest. Letting go of the controls goes straight on. Dash works as in the other games.
+- Everyone starts 5 tiles long. Each berry adds 0.6, up to 45. There are 24 berries plus 4 for each player, none within 3 tiles of the hedge.
+- Your head on someone else's body puts you out, and so does sliding along the hedge for more than 0.2 s. Crossing your own body is fine, which makes it easier for new players.
+- When two heads meet, whoever ran into the other is out. If both did, the shorter one is, or both if they are equal.
+- A snake that goes out leaves berries along its body, worth about half its length.
+- The round ends when one is left, or after 60 s, when the longest wins. Without a limit, two careful players could go on for ever. In simulated rounds the average was 26 to 38 s.
+- Warm-up is practice: crash and you start again with a new snake.
+- The server sends where each head is and how long each snake is. Browsers already know the path each head took, so they work out the bodies themselves. Whole bodies are only sent to people who have just arrived, and when a snake starts again.
+
 ## How the games look
 
-Each game has its own place: an artist's studio, a kitchen with a hot stove around it, stone slabs over lava, and a sumo ring in a pond.
+Each game has its own place: an artist's studio, a kitchen with a hot stove around it, stone slabs over lava, a sumo ring in a pond, and a garden with a hedge around it.
 
 - This changes only how things look. Decorations never block anyone, and the server knows nothing about them.
 - Everything is drawn in code, so there are no image files. Backgrounds are drawn once into a texture and then copied to the screen each frame.
@@ -116,7 +129,7 @@ Each game has its own place: an artist's studio, a kitchen with a hot stove arou
 
 ## Screens
 
-Home (added with the second game): one shared space for every game, as a wall of picture tiles in the style of poki.com, which the user gave as the reference. Rooms that can be joined are small tiles on the same wall.
+Home: one shared space for every game, laid out like a mock-up the user made. Each game is a card with its cover, how many can play and a Play button, and the last card says how to play with friends. Rooms that can be joined are listed underneath when there are any. The bar at the top has the logo, a box for a room code, a Create room button that asks which game first, and how many people really have the site open. The face beside it only shows whether you are connected, as there are no accounts. Covers, characters and the logo are drawn in code (`GameArt.tsx`, `Buddy.tsx`, `Logo.tsx`).
 
 ```
               [ Mini Games   [room code] [Join] ]

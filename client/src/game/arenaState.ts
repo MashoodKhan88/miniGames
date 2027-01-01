@@ -1,8 +1,9 @@
 import { GRID_H, GRID_W, INTERPOLATION_MS, MAX_INTERPOLATION_MS, TICK_MS } from '../../../shared/constants.ts';
 import { createMover, stepMover } from '../../../shared/movement.ts';
 import type {
-  Axis, Bomb, Burst, GameSnapshot, GameTick, Input, Mover, PlayerFrame, PotatoState,
+  Axis, Bomb, Burst, GameSnapshot, GameTick, Input, Mover, PlayerFrame, Point, PotatoState,
 } from '../../../shared/protocol.ts';
+import { Trail } from '../../../shared/trail.ts';
 
 export type PlayerView = {
   id: string; color: number; x: number; y: number; fx: number; fy: number;
@@ -11,6 +12,8 @@ export type PlayerView = {
   out: boolean;
   /** Hot potato: how urgent the bomb looks, if they have it */
   bomb: 0 | 1 | 2 | null;
+  /** Snake arena: from the head back, or null if they have no body */
+  body: Point[] | null;
 };
 
 type Remote = { color: number; path: { time: number; frame: PlayerFrame }[] };
@@ -23,6 +26,10 @@ type Remote = { color: number; path: { time: number; frame: PlayerFrame }[] };
 const MAX_EASED_TILES = 7;
 /** How much of a correction is left after each tick */
 const EASE_PER_TICK = 0.8;
+/** How much of a snake's growth is left to show after each time it is drawn */
+const GROWTH_LEFT = 0.9;
+/** More of a path than anyone's delay needs, in tiles */
+const SPARE_TRAIL = 12;
 /** Spare time on top of the latest message we expect, in ms */
 const SPARE_MS = 12;
 /** How much faster or slower than real time others may move while we adjust. Too little to notice. */
@@ -71,6 +78,14 @@ export class ArenaState {
   #lag: number | null = null;
   #viewedAt = 0;
 
+  // Snake arena. Bodies follow the path of the head, which we know already.
+  #trails = new Map<string, Trail>();
+  #lengths: Record<string, number> = {};
+  /** Lengths as drawn, which catch up with the real ones smoothly */
+  #shownLengths = new Map<string, number>();
+  /** Where our own head has been since the server last reported, oldest first */
+  #ahead: Point[] = [];
+
   #dirty: Set<number> | 'all' = 'all';
   #bursts: Burst[] = [];
 
@@ -90,6 +105,10 @@ export class ArenaState {
     this.#remotes.clear();
     this.#clockOffset = null;
     this.#lag = null;
+    this.#lengths = s.lengths ?? {};
+    this.#trails.clear();
+    this.#shownLengths.clear();
+    this.#layOut(s.bodies ?? {}, -Infinity);
     this.#applyFrames(s.players, s.tick, now);
     this.#offset = { x: 0, y: 0 };
     this.#previous = { x: this.#me.x, y: this.#me.y };
@@ -105,15 +124,25 @@ export class ArenaState {
     if (t.ring !== undefined) this.ring = t.ring;
     if (t.potato) this.potato = t.potato;
     if (t.bursts) this.#bursts.push(...t.bursts);
+    if (t.lengths) this.#lengths = t.lengths;
+    if (t.bodies) this.#layOut(t.bodies, t.tick * TICK_MS);
     this.#frozen = t.frozen;
     this.#applyFrames(t.players, t.tick, now);
+    // Starting again somewhere else isn't a correction to ease in
+    if (t.bodies?.[this.selfId]) {
+      this.#offset = { x: 0, y: 0 };
+      this.#previous = { x: this.#me.x, y: this.#me.y };
+    }
   }
 
   /** Applies one tick of controls here and returns the message to send. */
   step(dx: Axis, dy: Axis, dash: boolean): Input {
     const input: Input = { seq: ++this.#seq, dx, dy, dash };
     this.#previous = { x: this.#me.x, y: this.#me.y };
-    if (!this.#frozen) stepMover(this.#me, input);
+    if (!this.#frozen) {
+      stepMover(this.#me, input);
+      this.#ahead.push({ x: this.#me.x, y: this.#me.y });
+    }
     this.#pending.push(input);
     this.#offset.x *= EASE_PER_TICK;
     this.#offset.y *= EASE_PER_TICK;
@@ -129,12 +158,15 @@ export class ArenaState {
     const eased = EASE_PER_TICK ** alpha;
     for (const [id, remote] of this.#remotes) {
       const { x, y, frame } = pointOnPath(remote.path, time);
-      views.push(this.#toView(id, remote.color, x, y, frame));
+      const body = this.#bodyOf(id, frame, { lead: [{ x, y }], until: time });
+      views.push({ ...this.#toView(id, remote.color, x, y, frame), body });
     }
     if (this.#myColor !== null) {
       const x = mix(this.#previous.x, this.#me.x, alpha) + this.#offset.x * eased;
       const y = mix(this.#previous.y, this.#me.y, alpha) + this.#offset.y * eased;
-      views.push(this.#toView(this.selfId, this.#myColor, x, y, this.#me));
+      // We are drawn on the way to the newest place we have been, so leave that one out
+      const lead = [{ x, y }, ...this.#ahead.slice(0, -1).reverse()];
+      views.push({ ...this.#toView(this.selfId, this.#myColor, x, y, this.#me), body: this.#bodyOf(this.selfId, this.#me, { lead }) });
     }
     return views;
   }
@@ -156,9 +188,13 @@ export class ArenaState {
 
     const present = new Set(frames.map((f) => f.id));
     for (const id of this.#remotes.keys()) if (!present.has(id)) this.#remotes.delete(id);
+    for (const id of this.#trails.keys()) if (!present.has(id)) this.#trails.delete(id);
     if (!present.has(this.selfId)) this.#myColor = null;
 
     for (const frame of frames) {
+      const trail = this.#trails.get(frame.id);
+      trail?.add(frame.x, frame.y, time);
+      trail?.trim((this.#lengths[frame.id] ?? 0) + SPARE_TRAIL);
       if (frame.id === this.selfId) {
         this.#myColor = frame.color;
         this.#reconcile(frame);
@@ -177,7 +213,13 @@ export class ArenaState {
     this.#seq = Math.max(this.#seq, frame.lastSeq);
     this.#pending = this.#pending.filter((input) => input.seq > frame.lastSeq);
     const { id: _id, color: _color, lastSeq: _lastSeq, ...corrected } = frame;
-    if (!this.#frozen) for (const input of this.#pending) stepMover(corrected, input);
+    this.#ahead = [];
+    if (!this.#frozen) {
+      for (const input of this.#pending) {
+        stepMover(corrected, input);
+        this.#ahead.push({ x: corrected.x, y: corrected.y });
+      }
+    }
 
     const dx = this.#me.x - corrected.x;
     const dy = this.#me.y - corrected.y;
@@ -192,11 +234,29 @@ export class ArenaState {
     if (Math.hypot(this.#offset.x, this.#offset.y) > MAX_EASED_TILES) this.#offset = { x: 0, y: 0 };
   }
 
+  /** Starts new bodies for snakes, in place of any they had. */
+  #layOut(bodies: Record<string, number[]>, time: number): void {
+    for (const [id, flat] of Object.entries(bodies)) {
+      this.#trails.set(id, Trail.from(flat, time));
+      this.#shownLengths.delete(id);
+    }
+  }
+
+  #bodyOf(id: string, mover: Mover, from: { lead: Point[]; until?: number }): Point[] | null {
+    const length = this.#lengths[id];
+    if (mover.turn === undefined || length === undefined || this.out.includes(id)) return null;
+    const before = this.#shownLengths.get(id) ?? length;
+    const shown = length + (before - length) * GROWTH_LEFT;
+    this.#shownLengths.set(id, shown);
+    return this.#trails.get(id)?.body(shown, from) ?? null;
+  }
+
   #toView(id: string, color: number, x: number, y: number, m: Mover): PlayerView {
     return {
       id, color, x, y, fx: m.fx, fy: m.fy, dashing: m.dashTicks > 0, cooldown: m.cooldown,
       out: this.out.includes(id),
       bomb: this.potato?.holder === id ? this.potato.stage : null,
+      body: null,
     };
   }
 

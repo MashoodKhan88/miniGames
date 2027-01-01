@@ -3,6 +3,7 @@ import type { Burst } from '../../../shared/protocol.ts';
 import { FLOOR } from '../paints.ts';
 import type { ArenaState } from './arenaState.ts';
 import { FloorPainter } from './floorPainter.ts';
+import { GardenGround } from './garden.ts';
 import { drawKitchen, drawScorch } from './kitchen.ts';
 import { RingPainter } from './ring.ts';
 import { SlabPainter } from './slabs.ts';
@@ -86,6 +87,7 @@ export function createGround(game: GameId, close: boolean): Ground {
   const detail = close ? 40 : 32;
   if (game === 'floor') return new SlabPainter(detail);
   if (game === 'sumo') return new RingPainter(detail);
+  if (game === 'snake') return new GardenGround(detail);
   if (game === 'potato') return new KitchenGround(detail, drawKitchen(detail));
   return new PaintGround(close ? 44 : 32, drawStudio(detail));
 }

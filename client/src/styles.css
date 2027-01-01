@@ -53,54 +53,97 @@ input {
 
 /* Everything outside a room */
 
-.site { min-height: 100dvh; padding: 1rem max(1rem, env(safe-area-inset-right)) 3rem max(1rem, env(safe-area-inset-left)); background: var(--sun); }
-.bar { display: flex; align-items: center; gap: 1rem; width: fit-content; max-width: 100%; margin: 0 auto 1.25rem; padding: 0.4rem 0.4rem 0.4rem 1.25rem; border-radius: 1.1rem; background: #fff; }
-.logo { color: var(--ink); font-size: 1.35rem; font-weight: 900; line-height: 1; text-decoration: none; white-space: nowrap; border-radius: 0.3rem; }
-.bar form { display: flex; gap: 0.4rem; }
-.bar input { width: 8.5rem; font-weight: 600; text-transform: uppercase; }
-.bar input::placeholder { font-weight: 400; text-transform: none; }
-.bar button { background: var(--sun); }
-.bar button:hover:not(:disabled) { background: #ffd869; }
+.site {
+  position: relative; isolation: isolate; min-height: 100dvh;
+  padding: 1rem max(1.25rem, env(safe-area-inset-right)) 3rem max(1.25rem, env(safe-area-inset-left));
+  background: linear-gradient(160deg, #ffc93c, #ffc22f 55%, #ffb02e);
+}
+.site > :not(.backdrop) { max-width: max(64.5rem, 74vw); margin-inline: auto; }
+.backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.backdrop::before, .backdrop::after { content: ''; position: absolute; border-radius: 50%; background: rgb(255 255 255 / 0.1); }
+.backdrop::before { width: 52rem; height: 52rem; left: -24rem; top: -32rem; box-shadow: 88rem -2rem 0 -4rem rgb(255 255 255 / 0.1); }
+.backdrop::after { width: 40rem; height: 40rem; right: -16rem; bottom: -22rem; background: rgb(255 130 20 / 0.16); }
+.backdrop svg { position: absolute; fill: rgb(255 246 200 / 0.7); }
+
+.glass { border-radius: 0.8rem; background: rgb(255 255 255 / 0.3); box-shadow: 0 2px 6px rgb(160 90 0 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.25); color: #6b3d06; }
+.gold {
+  display: inline-grid; place-items: center; min-height: 2.15rem; padding: 0 1.05rem; border-radius: 0.6rem;
+  background: linear-gradient(#ffd257, #fdae24); box-shadow: 0 0 0 1.5px #d98a12, 0 3px 0 1px #c97a0c, inset 0 1.5px 0 rgb(255 255 255 / 0.65);
+  color: #6b3406; font-weight: 800; font-size: 0.95rem; letter-spacing: 0.02em; text-transform: uppercase;
+}
+.icon { flex: none; width: 1.15em; height: 1.15em; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1.6rem; }
+.logo { flex: none; margin-right: auto; border-radius: 0.5rem; }
+.logo-art { display: block; width: 11.25rem; filter: drop-shadow(0 4px 3px rgb(130 70 0 / 0.3)); }
+.bar form { display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem 0.75rem 0.65rem 0.95rem; }
+.bar label { color: var(--ink); font-weight: 600; }
+.bar input { width: 8rem; min-height: 2.25rem; border-width: 1.5px; border-color: #d9a441; border-radius: 0.5rem; font-weight: 600; text-transform: uppercase; }
+.bar input::placeholder { color: #707a94; font-weight: 400; }
+.bar .gold:hover { background: linear-gradient(#ffdc78, #ffb93d); }
+.create, .online .glass { display: flex; align-items: center; gap: 0.45rem; min-height: 2.1rem; padding: 0 0.85rem; font-size: 0.9rem; font-weight: 700; white-space: nowrap; }
+.create { text-transform: uppercase; }
+.create:hover:not(:disabled) { background: rgb(255 255 255 / 0.55); }
+.online { display: flex; align-items: center; gap: 0.85rem; margin-left: auto; }
+.me { position: relative; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #cfe3ff; box-shadow: 0 0 0 2.5px #fff, 0 2px 6px rgb(160 90 0 / 0.3); }
+.me svg { display: block; width: 100%; }
+.me::after { content: ''; position: absolute; right: -0.15rem; bottom: -0.05rem; width: 0.8rem; height: 0.8rem; border: 2px solid #fff; border-radius: 50%; background: #9aa3b5; }
+.me.on::after { background: #35c24a; }
+
+/* Choosing a game to create a room for */
+.picker { width: min(34rem, 100% - 2rem); padding: 0; border: 0; border-radius: 1.25rem; background: #fff; color: var(--ink); }
+.picker::backdrop { background: rgb(27 33 80 / 0.6); }
+.picker > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem; padding: 1.25rem; }
+.picker h2 { font: 400 1.7rem/1 'Lilita One', 'Rubik Variable', sans-serif; }
+.picker ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.9rem; }
+.picker a { display: block; color: inherit; font-weight: 700; text-align: center; text-decoration: none; border-radius: 0.9rem; }
+.picker .art { height: auto; margin-bottom: 0.35rem; border-radius: 0.9rem; }
+.picker a:hover .art { outline: 3px solid var(--sun); }
+
 .notice { width: fit-content; margin: 0 auto 1rem; padding: 0.5rem 1rem; border-radius: 0.75rem; background: #fff; font-weight: 600; }
 
-/* The wall of tiles. Every cell is square, and big tiles cover several. */
-.wall-frame { container-type: inline-size; max-width: 88rem; margin: 0 auto; }
-.wall {
-  --columns: 8;
-  --gap: 1rem;
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  grid-auto-rows: calc((100cqw - (var(--columns) - 1) * var(--gap)) / var(--columns));
-  grid-auto-flow: dense;
-  gap: var(--gap);
-}
-.tile { position: relative; display: block; overflow: hidden; border-radius: 1.25rem; color: inherit; text-decoration: none; }
+/* The games, as cards */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.card, .tile { position: relative; display: block; overflow: hidden; border: 3px solid #fff6dc; border-radius: 1.1rem; box-shadow: 0 4px 10px rgb(140 75 0 / 0.28); color: inherit; text-decoration: none; }
 .art { display: block; width: 100%; height: 100%; }
-.game-tile { grid-area: span 2 / span 2; container-type: inline-size; }
-a.tile { transition: scale 0.15s; }
-a.tile:hover { scale: 1.02; z-index: 1; }
-.tile-name {
-  position: absolute; inset: auto 0 0; padding: 0 1rem 0.9rem; text-align: center;
-  color: #fff; font-size: 13.5cqw; font-weight: 900; line-height: 1;
-  -webkit-text-stroke: 0.22em var(--ink); paint-order: stroke fill; stroke-linejoin: round; word-spacing: 0.1em;
+.cards > .card { aspect-ratio: 328 / 265; container-type: inline-size; }
+a.card { transition: translate 0.15s, box-shadow 0.15s; }
+a.card:hover { translate: 0 -4px; box-shadow: 0 10px 18px rgb(140 75 0 / 0.34); }
+.chip {
+  position: absolute; top: 3.5cqw; left: 3.5cqw; display: flex; align-items: center; gap: 0.4em; padding: 0.3em 0.75em; border-radius: 99px;
+  background: rgb(38 44 66 / 0.72); color: #fff; font-size: max(0.72rem, 3.9cqw); font-weight: 600; line-height: 1.3; text-transform: uppercase;
 }
-.game-tile:hover .art-bomb { animation: shake 0.35s linear infinite; transform-box: fill-box; transform-origin: center; }
+.card-foot {
+  position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 3cqw 4.6cqw 3.6cqw;
+  background: rgb(32 32 62 / 0.55); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+}
+.card-name { color: #fff; font: 400 8.2cqw/1.05 'Lilita One', 'Rubik Variable', sans-serif; letter-spacing: 0.01em; text-transform: uppercase; text-shadow: 0 2px 3px rgb(0 0 0 / 0.35); }
+.card-foot .gold { min-height: 10cqw; padding: 0 4.8cqw; font-size: max(0.9rem, 4.9cqw); }
+.game-card:hover .gold { background: linear-gradient(#ffdc78, #ffb93d); }
+.game-card:hover .art-bomb { animation: shake 0.35s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes shake { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
-.how { grid-column: span 2; padding: 0.8rem 1.25rem; background: var(--ink); color: #fff; font-size: 0.92rem; line-height: 1.35; }
-.how h2 { margin-bottom: 0.5rem; font-size: 1.1rem; }
-.how ol { display: grid; gap: 0.3rem; padding-left: 1.2rem; list-style: decimal; }
-.how-alone { grid-column: 1 / -1; }
-.friends { position: absolute; inset: auto 1.25rem 0 auto; height: 88%; }
-.room-tile { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #fff; }
-.room-tile .art { min-height: 0; }
-.room-tile-text { display: grid; padding: 0.45rem 0.7rem 0.55rem; font-size: 0.82rem; line-height: 1.3; }
-.room-tile-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.how { border-color: #2c3570; background: radial-gradient(circle at 50% 110%, #2b3580, #171c49 70%); color: #fff; }
+.how h2 { padding-top: 8.5cqw; color: #ffd257; font: 400 8.2cqw/1 'Lilita One', 'Rubik Variable', sans-serif; text-align: center; text-transform: uppercase; }
+.how ol { display: grid; gap: 2.4cqw; width: fit-content; margin: 5.5cqw auto 0; font-size: 5cqw; line-height: 1.35; }
+.how li { display: flex; align-items: center; gap: 0.5em; }
+.how li .icon { color: #ffd257; }
+.confetti { position: absolute; inset: 0 0 auto; width: 100%; }
+.friends { position: absolute; left: 50%; bottom: -1.5cqw; width: 84cqw; translate: -50% 0; }
+
+.open-rooms { margin-top: 2rem; }
+.open-rooms h2 { margin-bottom: 0.75rem; font: 400 1.7rem/1 'Lilita One', 'Rubik Variable', sans-serif; }
+.open-rooms > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 1rem; }
+.room-card { display: grid; grid-template-columns: 7rem minmax(0, 1fr); background: #fff; }
+.room-card .art { height: 5.6rem; }
+.room-card > span { display: grid; align-content: center; padding: 0.4rem 0.9rem; font-size: 0.88rem; line-height: 1.35; }
+.room-card > span > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-card b { font-size: 1rem; }
 
 /* A game's page, and where invitations lead */
-.page { max-width: 66rem; margin: 0 auto; }
 .title canvas { display: block; width: 100%; border-radius: 1.25rem; touch-action: pan-y; }
-.about { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); align-items: center; gap: 2.5rem; margin: 1.75rem 0 2.5rem; }
-.about .tile { aspect-ratio: 1; }
+.about { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); align-items: center; gap: 2.5rem; margin: 1.75rem 0 2.5rem; }
+.about .tile { aspect-ratio: 5 / 4; }
 .pitch { max-width: 30rem; font-size: 1.45rem; font-weight: 700; line-height: 1.3; text-wrap: balance; }
 .rules { display: grid; gap: 0.35rem; max-width: 34rem; margin: 0.9rem 0 1.6rem; padding-left: 1.2rem; list-style: disc; }
 .name-form label { display: block; margin-bottom: 0.4rem; font-weight: 600; }
@@ -125,36 +168,30 @@ a.tile:hover { scale: 1.02; z-index: 1; }
 .rooms .button:hover { background: #ffd869; }
 .rooms .empty { margin-top: 0.4rem; }
 
-@media (max-width: 1150px) {
-  .wall { --columns: 6; }
-  .how-alone { grid-area: span 2 / span 4; padding: 1.5rem; font-size: 1.1rem; }
-  .how-alone h2 { font-size: 1.5rem; }
-  .how-alone .friends { height: 62%; }
-}
 @media (max-width: 1000px) {
-  .wall { --columns: 4; }
-  .how-alone { grid-row: span 1; }
-  .how-alone .friends { height: 80%; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+  /* The logo and who is online, with the two ways into a room underneath */
+  .online { order: -1; }
+  .logo { order: -2; }
+  .bar form { flex: 1 0 60%; }
+  .bar input { flex: 1; }
+  .create { min-height: 3.55rem; }
 }
 @media (max-width: 640px) {
-  .bar { flex-wrap: wrap; width: 100%; gap: 0.5rem; padding: 0.7rem 0.5rem 0.5rem; }
-  .bar form { flex: 1; min-width: 0; }
-  .logo { width: 100%; text-align: center; }
-  .bar input { flex: 1; width: 0; min-width: 0; padding: 0 0.7rem; }
-  .wall { --columns: 2; --gap: 0.75rem; }
-  .how-alone .friends { display: none; }
-  .how, .how-alone { grid-area: span 1 / span 2; padding: 1rem 1.25rem; font-size: 1rem; }
-  .how h2 { margin-bottom: 0.5rem; font-size: 1.3rem; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .bar { gap: 0.8rem; margin-bottom: 1.2rem; }
+  .logo-art { width: 9rem; }
+  .bar form { flex: 1 0 100%; }
+  .create { flex: 1; justify-content: center; min-height: 2.75rem; }
   .about { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-  .about .tile { aspect-ratio: 16 / 10; }
   .rooms li { grid-template-columns: auto 1fr auto; gap: 0.1rem 0.9rem; }
   .rooms .room-count { grid-area: 2 / 1; }
   .rooms .room-phase { grid-area: 2 / 2; }
   .rooms .button, .rooms .room-full { grid-area: 1 / 3 / 3; }
 }
 @media (prefers-reduced-motion: reduce) {
-  a.tile { transition: none; }
-  .game-tile:hover .art-bomb { animation: none; }
+  a.card { transition: none; }
+  .game-card:hover .art-bomb { animation: none; }
   .countdown span, .death strong, .death p, .results { animation: none; }
 }
 

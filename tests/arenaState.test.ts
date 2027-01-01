@@ -4,6 +4,7 @@ import { SumoBump } from '../server/games/sumoBump.ts';
 import { ArenaState } from '../client/src/game/arenaState.ts';
 import { PaintArena } from '../server/games/paintArena.ts';
 import { GRID_W, TICK_MS } from '../shared/constants.ts';
+import { createMover } from '../shared/movement.ts';
 import type { Axis, GameTick, Input } from '../shared/protocol.ts';
 
 function setup() {
@@ -254,4 +255,43 @@ test('a correction glides in, with no little steps from one tick to the next', (
     state.step(0, 0, false);
     assert.ok(Math.abs(find(state, 'me', 0, 0).x - end) < 1e-9, 'one tick carries on where the last one ended');
   }
+});
+
+const snake = (id: string, x: number, lastSeq = 0) => ({ ...createMover(x, 10), id, color: id === 'me' ? 0 : 1, lastSeq, turn: 0.15 });
+const snakes = (tick: number, meX: number, otherX: number) => ({
+  tick, frozen: false, players: [snake('me', meX), snake('other', otherX)], floor: [], bombs: [], scores: {}, out: [],
+  lengths: { me: 3, other: 3 },
+  bodies: { me: [meX, 10, meX - 3, 10], other: [otherX, 10, otherX - 3, 10] },
+});
+const bodyOf = (arena: ArenaState, id: string, now: number) => arena.view(now, 1).find((p) => p.id === id)!.body!;
+
+test('snakes have a body that follows the head, for you and for others', () => {
+  const arena = new ArenaState('me');
+  arena.applySnapshot(snakes(0, 10, 30), 0);
+  for (let t = 1; t <= 30; t++) {
+    arena.step(0, 0, false);
+    arena.applyTick({ tick: t, frozen: false, tiles: [], players: [snake('me', arena.view(t * TICK_MS, 1).find((p) => p.id === 'me')!.x, t), snake('other', 30 + t * 0.3)] }, t * TICK_MS);
+  }
+  for (const id of ['me', 'other']) {
+    const body = bodyOf(arena, id, 30 * TICK_MS);
+    const head = arena.view(30 * TICK_MS, 1).find((p) => p.id === id)!;
+    assert.ok(Math.abs(body[0]!.x - head.x) < 0.01);
+    assert.ok(Math.abs(head.x - body.at(-1)!.x - 3) < 0.1, `${id} is ${head.x - body.at(-1)!.x} long`);
+    for (const [i, p] of body.slice(1).entries()) assert.ok(p.x <= body[i]!.x + 0.001, 'never doubles back');
+  }
+});
+
+test('a snake that starts again gets a new body, rather than one stretched across the floor', () => {
+  const arena = new ArenaState('me');
+  arena.applySnapshot(snakes(0, 10, 30), 0);
+  arena.applyTick({ tick: 1, frozen: false, tiles: [], players: [snake('me', 40), snake('other', 5)], bodies: { me: [40, 10, 37, 10], other: [5, 10, 2, 10] } }, TICK_MS);
+  for (const id of ['me', 'other']) for (const p of bodyOf(arena, id, 600)) assert.ok(id === 'me' ? p.x > 36 : p.x < 6);
+});
+
+test('someone who is out has no body', () => {
+  const arena = new ArenaState('me');
+  arena.applySnapshot(snakes(0, 10, 30), 0);
+  const { turn: _, ...ghost } = snake('other', 30);
+  arena.applyTick({ tick: 1, frozen: false, tiles: [], players: [snake('me', 10), ghost], out: ['other'] }, TICK_MS);
+  assert.equal(arena.view(600, 1).find((p) => p.id === 'other')!.body, null);
 });

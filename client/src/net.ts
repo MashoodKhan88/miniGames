@@ -26,6 +26,8 @@ export type NetState = {
   resuming: boolean;
   /** Null until the server has told us */
   lobby: RoomSummary[] | null;
+  /** How many people have the site open. Null until the server has told us. */
+  peopleOnline: number | null;
   lanOrigin: string | null;
   /** Why we are out of the room, if it wasn't our choice */
   notice: string | null;
@@ -39,15 +41,17 @@ export type NetState = {
   out: string[];
   /** Players who went out in the last few seconds */
   deaths: Death[];
+  /** Snake arena only: how long everyone is */
+  lengths: Record<string, number>;
   /** Hot potato only: who has the bomb */
   holder: string | null;
   chat: ChatMessage[];
 };
 
-const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], deaths: [], holder: null, chat: [] };
+const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], deaths: [], lengths: {}, holder: null, chat: [] };
 
 let state: NetState = {
-  online: false, resuming: savedPlace() !== null, lobby: null, lanOrigin: null, notice: null, ...NO_ROOM,
+  online: false, resuming: savedPlace() !== null, lobby: null, peopleOnline: null, lanOrigin: null, notice: null, ...NO_ROOM,
 };
 const listeners = new Set<() => void>();
 
@@ -77,16 +81,18 @@ socket.on('connect', () => {
 socket.on('disconnect', () => update({ online: false }));
 socket.on('info', ({ lanOrigin }) => update({ lanOrigin }));
 socket.on('lobby', (lobby) => update({ lobby }));
+socket.on('online', (peopleOnline) => update({ peopleOnline }));
 socket.on('room', (room) => update({
   room, phaseEndsAt: room.msLeft === null ? null : performance.now() + room.msLeft,
 }));
 socket.on('snapshot', (snapshot) => {
   state.arena?.applySnapshot(snapshot, performance.now());
-  update({ scores: snapshot.scores, out: snapshot.out ?? [], holder: snapshot.potato?.holder ?? null });
+  update({ scores: snapshot.scores, out: snapshot.out ?? [], lengths: snapshot.lengths ?? {}, holder: snapshot.potato?.holder ?? null });
 });
 socket.on('tick', (tick) => {
   state.arena?.applyTick(tick, performance.now());
   if (tick.scores) update({ scores: tick.scores });
+  if (tick.lengths) update({ lengths: tick.lengths });
   for (const id of whoDied(state.out, tick)) announceDeath(id, tick.players.length - tick.out!.length);
   // These come with every tick, but the screens only need to hear of a change
   if (tick.out && tick.out.join() !== state.out.join()) update({ out: tick.out });

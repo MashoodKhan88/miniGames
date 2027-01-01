@@ -268,3 +268,25 @@ test('falling floor ends when nobody is left, and falling together is a tie', ()
   assert.equal(phase(room), 'results');
   assert.deepEqual(room.state().results!.map((r) => [r.won, r.share]), [[true, 1], [true, 1]]);
 });
+
+test('a snake round ends when time is up, or sooner if only one is left', () => {
+  const timings = { ...TIMINGS, countdown: 1, round: 30, results: 5 };
+  const timed = setup(['Mia', 'Sam'], timings, 'snake');
+  timed.room.start(timed.players[0]!.playerId);
+  ticks(timed.room, 30);
+  assert.equal(phase(timed.room), 'round');
+  ticks(timed.room, 1);
+  assert.equal(phase(timed.room), 'results');
+  const results = timed.room.state().results!;
+  assert.ok(results[0]!.won);
+  assert.ok(results.every((r) => r.share > 0), 'both were still in');
+
+  const early = setup(['Mia', 'Sam'], { ...timings, round: 3000 }, 'snake');
+  early.room.start(early.players[0]!.playerId);
+  ticks(early.room, 2);
+  early.room.leave(early.players[1]!.playerId);
+  assert.equal(phase(early.room), 'round', 'there is a moment to see who won');
+  let waited = 0;
+  while (phase(early.room) === 'round' && waited < 100) { early.room.tick(); waited++; }
+  assert.equal(phase(early.room), 'results');
+});

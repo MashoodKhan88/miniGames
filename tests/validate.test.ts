@@ -47,5 +47,6 @@ test('only games that exist can be chosen', () => {
   assert.equal(parseGame('potato'), 'potato');
   assert.equal(parseGame('floor'), 'floor');
   assert.equal(parseGame('sumo'), 'sumo');
+  assert.equal(parseGame('snake'), 'snake');
   for (const v of ['chess', '', 'toString', ...notStrings]) assert.equal(parseGame(v), null);
 });

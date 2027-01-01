@@ -3,6 +3,7 @@
 import type { GameId } from './constants.ts';
 
 export type Axis = -1 | 0 | 1;
+export type Point = { x: number; y: number };
 
 /** One tick of a player's controls. `seq` counts up so the server can say how far it got. */
 export type Input = { seq: number; dx: Axis; dy: Axis; dash: boolean };
@@ -21,6 +22,8 @@ export type Mover = {
   /** A push from someone else, in tiles per second. It fades by itself. */
   vx: number;
   vy: number;
+  /** Snakes only: how far they can turn in one tick, in radians. They never stop. */
+  turn?: number;
 };
 
 // --- The game on the floor ---------------------------------------------------
@@ -38,7 +41,10 @@ export type GameSnapshot = {
   tick: number;
   frozen: boolean;
   players: PlayerFrame[];
-  /** One entry per tile: 0 is unpainted, otherwise colour + 1. Falling floor adds CRACKED, SHAKING and GONE. */
+  /**
+   * One entry per tile: 0 is unpainted, otherwise colour + 1. Falling floor adds
+   * CRACKED, SHAKING and GONE. In Snake arena each of these is a dot to eat.
+   */
   floor: number[];
   bombs: Bomb[];
   scores: Record<string, number>;
@@ -47,6 +53,10 @@ export type GameSnapshot = {
   potato?: PotatoState;
   /** Sumo bump: the radius of the ring, in tiles */
   ring?: number;
+  /** Snake arena: how long each snake is, in tiles */
+  lengths?: Record<string, number>;
+  /** Snake arena: each body from the head back, as x, y, x, y and so on */
+  bodies?: Record<string, number[]>;
 };
 
 /** What changed since the previous tick. */
@@ -62,6 +72,9 @@ export type GameTick = {
   out?: string[];
   potato?: PotatoState;
   ring?: number;
+  lengths?: Record<string, number>;
+  /** Only for snakes that have just started again. Otherwise, a body follows its head. */
+  bodies?: Record<string, number[]>;
 };
 
 // --- Rooms -------------------------------------------------------------------
@@ -98,6 +111,8 @@ export type JoinReply =
 export type ServerToClient = {
   info: (info: { lanOrigin: string | null }) => void;
   lobby: (rooms: RoomSummary[]) => void;
+  /** How many people have the site open, sent to those who aren't in a room */
+  online: (people: number) => void;
   room: (state: RoomState) => void;
   snapshot: (snapshot: GameSnapshot) => void;
   tick: (tick: GameTick) => void;

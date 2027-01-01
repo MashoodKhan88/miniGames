@@ -62,4 +62,17 @@ export const GAMES: Record<GameId, GameInfo> = {
     knockout: true,
     death: { you: 'You went over the edge', them: 'went over the edge' },
   },
+  snake: {
+    name: 'Snake Arena',
+    pitch: 'Eat, grow, and make everyone else crash into you.',
+    rules: [
+      'Eat berries to grow longer.',
+      'Run into another snake or the hedge and you’re out. Crossing your own body is fine.',
+      'If two snakes crash head to head, the longer one survives.',
+      'The last one in wins. After 60 seconds, it’s the longest.',
+    ],
+    hint: 'Eat berries to grow. Don’t run into other snakes or the hedge. Dash to cut people off.',
+    knockout: true,
+    death: { you: 'You crashed', them: 'crashed' },
+  },
 };

@@ -1,141 +1,239 @@
 import type { ReactNode } from 'react';
 import type { GameId } from '../../shared/constants.ts';
-import { FLOOR, INK, PAINTS } from './paints.ts';
+import { Ball, Buddy, darker, Face, lighter, Shading } from './Buddy.tsx';
+import { INK, PAINTS } from './paints.ts';
 
 // Cover pictures for the games, drawn with the same characters you play as.
+// Each is 600 by 480. The bottom 100 is behind the game's name on the home page.
 
-type BuddyProps = { x: number; y: number; r: number; color: string; look: [number, number]; mood: 'grin' | 'gasp' };
+const [COBALT, MARIGOLD, TOMATO, LEAF, VIOLET, PINK, TURQUOISE] = PAINTS;
+const round = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-function Buddy({ x, y, r, color, look: [lx, ly], mood }: BuddyProps) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${r / 100})`}>
-      <circle r="100" fill={color} stroke="#fff" strokeWidth="16" />
-      {[-36, 36].map((side) => (
-        <g key={side} transform={`translate(${side + lx * 14} ${-18 + ly * 14})`}>
-          <circle r="30" fill="#fff" />
-          <circle cx={lx * 12} cy={ly * 12} r="15" fill={INK} />
-        </g>
-      ))}
-      {mood === 'grin'
-        ? <path d="M-34 34 Q0 76 34 34 Z" fill={INK} stroke={INK} strokeWidth="8" strokeLinejoin="round" />
-        : <ellipse cy="50" rx="17" ry="21" fill={INK} />}
-    </g>
-  );
+/** A blob of paint with an arm in each direction given, as [angle in degrees, reach] */
+function splat(x: number, y: number, r: number, arms: [number, number][]): string {
+  const points = arms.flatMap(([angle, reach], i): [number, number][] => {
+    const next = i + 1 < arms.length ? arms[i + 1]![0] : arms[0]![0] + 360;
+    const at = (a: number, d: number): [number, number] => [x + Math.cos((a * Math.PI) / 180) * r * d, y + Math.sin((a * Math.PI) / 180) * r * d];
+    return [at(angle - 7, reach), at(angle + 7, reach), at((angle + next) / 2, 0.78)];
+  });
+  const middle = (i: number) => {
+    const [a, b] = [points[i % points.length]!, points[(i + 1) % points.length]!];
+    return `${((a[0] + b[0]) / 2).toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)}`;
+  };
+  return `M${middle(points.length - 1)} ${points.map(([px, py], i) => `Q${px.toFixed(1)} ${py.toFixed(1)} ${middle(i)}`).join(' ')} Z`;
 }
+
+const Drops = ({ color, at }: { color: string; at: [number, number, number][] }) => (
+  <g fill={color} style={{ stroke: darker(color, 30) }} strokeWidth="3">
+    {at.map(([x, y, r]) => <ellipse key={`${x} ${y}`} cx={x} cy={y} rx={r} ry={r * 0.8} />)}
+  </g>
+);
 
 function PaintArt() {
-  const trail = { fill: 'none', strokeWidth: 130, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  const edge = (color: string) => ({ stroke: darker(color, 35) });
   return (
     <>
-      <rect width="600" height="600" fill={FLOOR} />
-      <path {...trail} d="M-80 90 H210 V-80" stroke={PAINTS[6]} />
-      <path {...trail} d="M680 560 H470 V330" stroke={PAINTS[2]} />
-      <path {...trail} d="M680 130 H430" stroke={PAINTS[1]} />
-      <path {...trail} d="M-80 500 H130 V320 H250" stroke={PAINTS[0]} />
-      <g fill={PAINTS[0]}>
-        <circle cx="330" cy="470" r="17" /><circle cx="375" cy="425" r="10" /><circle cx="290" cy="195" r="13" />
+      <rect width="600" height="480" fill="#f4f7fb" />
+      <path d="M0 300 Q300 230 600 330 V480 H0 Z" fill="#dde5ef" />
+      <g strokeWidth="5" {...round}>
+        {/* Turquoise, from the corner */}
+        <path d="M-10 -10 H250 V60 Q250 122 188 122 H150 Q138 122 138 134 Q138 146 124 146 Q110 146 110 134 Q110 122 98 122 H-10 Z" fill={TURQUOISE} style={edge(TURQUOISE)} />
+        <path d="M6 108 H180 Q232 108 236 60" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="9" />
+        {/* Marigold, off to the right */}
+        <path d="M430 76 Q520 52 610 62 V146 Q560 138 536 146 Q520 152 500 142 Q460 130 430 130 Z" fill={MARIGOLD} style={edge(MARIGOLD)} />
+        <path d={splat(416, 102, 74, [[8, 1.15], [48, 1.35], [92, 1.45], [135, 1.3], [178, 1.42], [222, 1.3], [268, 1.42], [315, 1.4]])} fill={MARIGOLD} style={edge(MARIGOLD)} />
+        {/* Cobalt, splashing in from the left */}
+        <path d="M-10 410 Q70 350 160 336 L300 330 Q210 400 250 490 H-10 Z" fill={COBALT} style={edge(COBALT)} />
+        <path transform="translate(0 154) scale(1 0.55)" d={splat(240, 318, 136, [[4, 1.3], [30, 1.05], [58, 1.25], [92, 1], [128, 1.2], [158, 1.08], [184, 1.42], [207, 1.15], [226, 1.5], [250, 1.02], [290, 1.02], [314, 1.45], [336, 1.12]])} fill={COBALT} style={edge(COBALT)} />
+        {/* Tomato, sliding up from below */}
+        <path d="M442 490 Q420 400 424 262 Q428 212 470 212 Q518 212 520 268 Q520 372 610 372 V490 Z" fill={TOMATO} style={edge(TOMATO)} />
       </g>
-      <g fill={PAINTS[1]}><circle cx="330" cy="62" r="12" /><circle cx="300" cy="100" r="8" /></g>
-      <Buddy x={470} y={310} r={62} color={PAINTS[2]} look={[-1, 0]} mood="gasp" />
-      <Buddy x={410} y={130} r={66} color={PAINTS[1]} look={[-0.7, 0.7]} mood="gasp" />
-      <Buddy x={255} y={320} r={112} color={PAINTS[0]} look={[0.9, -0.3]} mood="grin" />
+      <path d="M440 300 Q438 244 462 230" fill="none" stroke="#fff" strokeOpacity="0.5" strokeWidth="9" {...round} />
+      <path d="M98 330 Q120 352 160 358 M312 362 Q350 356 380 338" fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="8" {...round} />
+      <Drops color={COBALT} at={[[92, 232, 11], [116, 196, 7], [366, 222, 11], [392, 262, 7], [350, 186, 6], [62, 270, 7]]} />
+      <Drops color={MARIGOLD} at={[[316, 58, 8], [330, 176, 8], [356, 196, 5], [482, 22, 7], [500, 190, 7]]} />
+      <ellipse cx="392" cy="64" rx="17" ry="8" transform="rotate(-38 392 64)" fill="#fff" opacity="0.75" />
+      <g transform="translate(414 104) scale(0.66)"><Face look={[-0.4, 0.3]} mood="gasp" /></g>
+      <g transform="translate(470 268) scale(0.56)"><Face look={[-0.7, 0]} mood="gasp" /></g>
+      <Buddy x={236} y={250} r={88} color={COBALT} look={[0.5, -0.1]} mood="grin" />
     </>
   );
 }
 
-function PotatoArt() {
-  const rays = Array.from({ length: 12 }, (_, i) => {
-    const at = (turn: number) => `${300 + Math.cos(turn) * 700},${250 + Math.sin(turn) * 700}`;
-    const turn = (i / 12) * Math.PI * 2;
-    return <polygon key={i} points={`300,250 ${at(turn)} ${at(turn + Math.PI / 12)}`} fill="#ff6a45" />;
+/** Beams spreading from a point */
+function Rays({ x, y, count, color }: { x: number; y: number; count: number; color: string }) {
+  const at = (turn: number) => `${(x + Math.cos(turn) * 700).toFixed(0)},${(y + Math.sin(turn) * 700).toFixed(0)}`;
+  return Array.from({ length: count }, (_, i) => {
+    const turn = (i / count) * Math.PI * 2;
+    return <polygon key={i} points={`${x},${y} ${at(turn)} ${at(turn + Math.PI / count)}`} fill={color} />;
   });
+}
+
+/** A star with pointed arms */
+const star = (x: number, y: number, r: number, arms: number, inner = 0.5): string =>
+  Array.from({ length: arms * 2 }, (_, i) => {
+    const turn = (i / arms) * Math.PI - Math.PI / 2;
+    const reach = i % 2 === 0 ? r : r * inner;
+    return `${(x + Math.cos(turn) * reach).toFixed(1)},${(y + Math.sin(turn) * reach).toFixed(1)}`;
+  }).join(' ');
+
+function PotatoArt() {
+  const arm = 'M220 306 Q174 230 224 180 M380 306 Q426 230 376 180';
+  const streaks = [[70, 130, 30], [120, 60, 48], [500, 150, -35], [470, 330, 30], [110, 330, -28], [44, 220, 8], [548, 226, -6]];
   return (
     <>
-      <rect width="600" height="600" fill={PAINTS[2]} />
-      {rays}
-      <Buddy x={70} y={345} r={68} color={PAINTS[6]} look={[1, -0.3]} mood="gasp" />
-      <Buddy x={535} y={330} r={64} color={PAINTS[5]} look={[-1, -0.3]} mood="gasp" />
-      <Buddy x={300} y={420} r={118} color={PAINTS[0]} look={[0, -1]} mood="gasp" />
-      <g className="art-bomb">
-        <path d="M362 92 Q392 30 452 52" fill="none" stroke={INK} strokeWidth="16" strokeLinecap="round" />
-        <path d="M452 2 L465 36 L500 30 L476 56 L498 84 L463 78 L448 110 L438 76 L402 78 L428 54 L410 24 L442 36 Z" fill={PAINTS[1]} stroke="#fff" strokeWidth="6" strokeLinejoin="round" />
-        <circle cx="300" cy="190" r="118" fill={INK} stroke="#fff" strokeWidth="14" />
-        <path d="M222 168 Q236 112 290 98" fill="none" stroke="#fff" strokeWidth="18" strokeLinecap="round" opacity="0.85" />
-      </g>
+      <rect width="600" height="480" fill="#ee4130" />
+      <Rays x={300} y={230} count={16} color="#ff6f3c" />
+      <circle cx="300" cy="235" r="270" fill="url(#glow)" />
+      {streaks.map(([x, y, turn]) => <path key={x} d="M-24 0 L24 -4 L24 4 Z" fill="#ffc94d" transform={`translate(${x} ${y}) rotate(${turn})`} />)}
+      <Buddy x={92} y={270} r={54} color={TURQUOISE} look={[0.9, -0.2]} mood="worried" turn={-6} />
+      <Buddy x={506} y={258} r={54} color={PINK} look={[-0.9, -0.2]} mood="gasp" turn={6} />
+      <g transform="translate(0 -14)"><g className="art-bomb">
+        <path d="M352 76 Q372 34 410 52" fill="none" stroke="#6b4a2b" strokeWidth="13" {...round} />
+        <path d="M352 76 Q372 34 410 52" fill="none" stroke="#e8c48d" strokeWidth="6" strokeDasharray="7 7" />
+        <polygon points={star(420, 52, 46, 9, 0.48)} fill={TOMATO} stroke="#fff" strokeWidth="5" {...round} />
+        <polygon points={star(420, 52, 31, 9, 0.5)} fill={MARIGOLD} />
+        <circle cx="420" cy="52" r="11" fill="#fff8d6" />
+        <rect x="318" y="66" width="52" height="34" rx="8" transform="rotate(24 344 83)" fill="#39405c" stroke="#10142e" strokeWidth="6" />
+        <circle cx="300" cy="152" r="86" fill="#323954" stroke="#10142e" strokeWidth="7" />
+        <circle cx="300" cy="152" r="83" fill="url(#ball)" />
+        <path d="M236 138 Q246 96 284 86" fill="none" stroke="#fff" strokeWidth="13" opacity="0.8" {...round} />
+      </g></g>
+      <path d={arm} fill="none" style={{ stroke: darker(COBALT) }} strokeWidth="40" {...round} />
+      <path d={arm} fill="none" stroke={COBALT} strokeWidth="28" {...round} />
+      <Buddy x={300} y={303} r={88} color={COBALT} look={[0, -0.9]} mood="gasp" />
     </>
   );
 }
+
+const CRACK = 'M30 -66 L12 -24 L-10 -8 L-64 -20 M-10 -8 L6 24 L48 46 M6 24 L-6 52';
 
 function FloorArt() {
   // Each slab: across, down, turn, size, and whether it is cracked
   const slabs: [number, number, number, number, boolean][] = [
-    [75, 75, 0, 1, false], [225, 75, 0, 1, false], [375, 75, 0, 1, false], [525, 75, 0, 1, true],
-    [75, 225, 0, 1, false], [225, 225, 0, 1, true], [395, 245, 14, 0.72, true],
-    [75, 375, 0, 1, true], [215, 395, -18, 0.6, true], [530, 400, 24, 0.42, true],
-    [75, 525, 0, 1, false], [525, 540, 0, 1, false],
+    [78, 60, 0, 1, false], [228, 60, 0, 1, false], [378, 60, 0, 1, false], [528, 60, 0, 1, true],
+    [78, 182, 0, 1, false], [228, 188, 0, 1, true], [398, 202, 14, 0.68, true],
+    [78, 306, 0, 1, true], [214, 326, -16, 0.56, true], [530, 326, 22, 0.42, true],
+    [78, 430, 0, 1, false], [528, 436, 0, 1, false],
   ];
   return (
     <>
-      <rect width="600" height="600" fill="#3b1f8f" />
+      <rect width="600" height="480" fill="#3a1f7d" />
+      <ellipse cx="360" cy="300" rx="300" ry="210" fill="#5a2fa8" opacity="0.75" />
+      <ellipse cx="380" cy="320" rx="180" ry="120" fill="#7240c9" opacity="0.5" />
       {slabs.map(([x, y, turn, size, cracked]) => (
-        <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn}) scale(${size})`}>
-          <rect x="-70" y="-70" width="140" height="140" rx="18" fill={cracked ? '#d98a1c' : '#a9b5cf'} />
-          <rect x="-70" y="-70" width="140" height="122" rx="18" fill={cracked ? '#ffc861' : FLOOR} />
-          {cracked && <path d="M28 -66 L10 -22 L-8 -6 L-62 -18 M-8 -6 L8 24 L46 46" fill="none" stroke={INK} strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" />}
+        <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn}) scale(${size} ${size * 0.84})`}>
+          <rect x="-70" y="-70" width="140" height="142" rx="18" fill={cracked ? '#b8741a' : '#8f9dbd'} stroke={INK} strokeOpacity="0.5" strokeWidth="5" />
+          <rect x="-70" y="-70" width="140" height="122" rx="18" fill={cracked ? '#ffc35c' : '#eef2f9'} />
+          <rect x="-70" y="-70" width="140" height="122" rx="18" fill="url(#below)" opacity="0.7" />
+          <path d="M-56 -58 H52" stroke="#fff" strokeWidth="7" opacity="0.8" {...round} />
+          {cracked && <path d={CRACK} fill="none" stroke="#5b3410" strokeWidth="8" {...round} />}
         </g>
       ))}
-      <Buddy x={470} y={330} r={58} color={PAINTS[5]} look={[-0.6, -0.8]} mood="gasp" />
-      <ellipse cx="225" cy="272" rx="78" ry="24" fill={INK} opacity="0.3" />
-      <Buddy x={232} y={175} r={104} color={PAINTS[6]} look={[0.8, 0.6]} mood="grin" />
+      <g fill="none" stroke="#cbb8ff" strokeWidth="5" opacity="0.8" {...round}>
+        <path d="M92 218 Q116 176 148 164" /><path d="M116 236 Q132 204 156 192" />
+        <path d="M526 196 L534 178 M544 206 L558 192 M550 222 L570 216" stroke="#fff" />
+      </g>
+      <polygon points="330,142 312,172 324,174 314,200 342,166 328,163 344,144" fill={MARIGOLD} stroke="#8a4b10" strokeWidth="4" {...round} />
+      <ellipse cx="470" cy="352" rx="44" ry="10" fill="#1f0f4d" opacity="0.5" />
+      <Buddy x={470} y={262} r={52} color={PINK} look={[-0.5, -0.5]} mood="worried" turn={10} />
+      <ellipse cx="226" cy="206" rx="62" ry="17" fill="#5b3410" opacity="0.4" />
+      <Buddy x={230} y={136} r={74} color={TURQUOISE} look={[0.6, 0.4]} mood="grin" turn={4} />
     </>
-  );
-}
-
-/** Three players looking up at whatever is above them. */
-export function FriendsArt() {
-  return (
-    <svg className="friends" viewBox="0 0 320 150" aria-hidden="true">
-      <Buddy x={62} y={112} r={46} color={PAINTS[1]} look={[0.5, -0.9]} mood="grin" />
-      <Buddy x={262} y={118} r={42} color={PAINTS[5]} look={[-0.5, -0.9]} mood="grin" />
-      <Buddy x={162} y={96} r={62} color={PAINTS[0]} look={[0, -1]} mood="grin" />
-    </svg>
   );
 }
 
 function SumoArt() {
-  const star = Array.from({ length: 20 }, (_, i) => {
-    const [turn, reach] = [(i / 20) * Math.PI * 2, i % 2 === 0 ? 92 : 48];
-    return `${370 + Math.cos(turn) * reach},${262 + Math.sin(turn) * reach}`;
-  }).join(' ');
-  const knot = (x: number, y: number, r: number, turn: number) => (
-    <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${r / 100})`} fill={INK}>
-      <ellipse cy="-112" rx="36" ry="27" />
-    </g>
-  );
+  const knot = (color: string) => <g transform="translate(-14 -112) scale(0.34)"><Ball color={color} /></g>;
   return (
     <>
-      <rect width="600" height="600" fill="#1597d4" />
-      {[330, 385, 445].map((r) => <ellipse key={r} cx="235" cy="430" rx={r} ry={r * 0.72} fill="none" stroke="#fff" strokeWidth="8" opacity={0.9 - r / 560} />)}
-      <ellipse cx="235" cy="450" rx="290" ry="205" fill="#a9662f" />
-      <ellipse cx="235" cy="412" rx="290" ry="205" fill="#fff4da" />
-      <ellipse cx="235" cy="412" rx="262" ry="181" fill="#efc890" />
-      <ellipse cx="215" cy="425" rx="105" ry="26" fill={INK} opacity="0.25" />
-      {knot(480, 150, 72, 24)}
-      <Buddy x={480} y={150} r={72} color={PAINTS[3]} look={[-0.7, 0.7]} mood="gasp" />
-      <polygon points={star} fill={PAINTS[1]} stroke="#fff" strokeWidth="10" strokeLinejoin="round" />
-      {knot(228, 310, 118, 8)}
-      <Buddy x={228} y={310} r={118} color={PAINTS[2]} look={[0.9, -0.5]} mood="grin" />
+      <rect width="600" height="480" fill="#2f97dd" />
+      <path d="M0 250 Q150 210 300 236 T600 220 V480 H0 Z" fill="#1f7fc8" />
+      <g fill="none" stroke="#bfe8ff" strokeWidth="6" {...round}>
+        <path d="M18 330 Q-4 400 60 452" opacity="0.7" /><path d="M40 300 Q20 326 24 352" opacity="0.5" />
+        <path d="M582 318 Q606 380 556 440" opacity="0.7" /><path d="M36 196 H92 M470 232 H540 M60 216 H84" opacity="0.5" />
+      </g>
+      <ellipse cx="300" cy="352" rx="250" ry="98" fill="#8a5527" stroke="#5d3513" strokeWidth="6" />
+      <ellipse cx="300" cy="326" rx="250" ry="98" fill="#f0d3a0" stroke="#7b4a20" strokeWidth="6" />
+      <ellipse cx="300" cy="325" rx="222" ry="82" fill="none" stroke="#c4935a" strokeWidth="7" />
+      <ellipse cx="300" cy="325" rx="212" ry="76" fill="#e7c48c" opacity="0.6" />
+      <g fill="none" stroke="#c4935a" strokeWidth="4" opacity="0.7" {...round}>
+        <path d="M120 318 Q200 300 262 308" /><path d="M150 352 Q260 374 380 362" /><path d="M360 296 Q430 300 474 318" />
+      </g>
+      {/* Somebody has just gone in */}
+      <g fill="#d6f2ff" stroke="#3aa0dc" strokeWidth="4" {...round}>
+        <path d="M388 334 Q380 290 352 276 Q400 276 412 304 Q416 262 452 236 Q440 276 452 300 Q472 270 508 264 Q480 290 488 334 Q440 356 388 334 Z" />
+        <circle cx="352" cy="252" r="7" /><circle cx="474" cy="238" r="6" /><circle cx="520" cy="246" r="8" /><circle cx="404" cy="250" r="6" />
+      </g>
+      <ellipse cx="238" cy="322" rx="84" ry="18" fill="#6b4217" opacity="0.4" />
+      <g transform="translate(466 112) rotate(14) scale(0.58)">{knot(LEAF)}<Ball color={LEAF} /><Face look={[-0.6, 0.5]} mood="worried" /></g>
+      <path d="M296 88 L306 122 M330 78 L330 112" stroke="#fff" strokeWidth="9" {...round} />
+      <polygon points={star(346, 196, 76, 10, 0.55)} fill="#fff" />
+      <polygon points={star(346, 196, 60, 10, 0.55)} fill={MARIGOLD} stroke="#e88a12" strokeWidth="4" {...round} />
+      <g transform="translate(238 218) rotate(-4) scale(0.9)">{knot(TOMATO)}<Ball color={TOMATO} /><Face look={[0.6, -0.1]} mood="fierce" /></g>
     </>
   );
 }
 
-const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt, sumo: SumoArt };
+function Apple({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${r / 100})`}>
+      <ellipse cx="10" cy="96" rx="90" ry="24" fill="#3c6b1d" opacity="0.35" />
+      <path d="M0 -62 Q-52 -96 -86 -46 Q-112 24 -50 88 Q-24 104 0 90 Q24 104 50 88 Q112 24 86 -46 Q52 -96 0 -62 Z" fill={color} style={{ stroke: darker(color) }} strokeWidth="13" />
+      <path d="M0 -62 Q-52 -96 -86 -46 Q-112 24 -50 88 Q-24 104 0 90 Q24 104 50 88 Q112 24 86 -46 Q52 -96 0 -62 Z" fill="url(#ball)" />
+      <path d="M0 -58 Q2 -96 18 -118" fill="none" stroke="#5b3410" strokeWidth="15" strokeLinecap="round" />
+      <path d="M12 -92 Q40 -136 88 -118 Q62 -76 12 -92 Z" fill="#3fa03a" stroke="#1f5f25" strokeWidth="9" {...round} />
+    </g>
+  );
+}
+
+/** A snake's body: outline, colour, bands, and light along the top */
+function Body({ path, color, width }: { path: string; color: string; width: number }) {
+  return (
+    <g fill="none" {...round}>
+      <path d={path} style={{ stroke: darker(color) }} strokeWidth={width + 12} />
+      <path d={path} stroke={color} strokeWidth={width} />
+      <path d={path} style={{ stroke: lighter(color) }} strokeWidth={width} strokeDasharray="30 36" strokeLinecap="butt" opacity="0.55" />
+      <path d={path} style={{ stroke: darker(color, 30) }} strokeWidth={width * 0.24} opacity="0.3" transform={`translate(0 ${width * 0.34})`} />
+      <path d={path} stroke="#fff" strokeWidth={width * 0.1} opacity="0.45" transform={`translate(0 ${width * -0.3})`} />
+    </g>
+  );
+}
+
+function SnakeArt() {
+  const squares = Array.from({ length: 24 }, (_, i) => i).filter((i) => (i + Math.floor(i / 6)) % 2 === 0);
+  return (
+    <>
+      <rect width="600" height="480" fill="#a9d46f" />
+      {squares.map((i) => <rect key={i} x={(i % 6) * 100} y={Math.floor(i / 6) * 120} width="100" height="120" fill="#93c658" />)}
+      <g stroke="#6ba23c" strokeWidth="5" opacity="0.7" {...round}>
+        {[[60, 190], [470, 250], [330, 330], [560, 380], [70, 330]].map(([x, y]) => <path key={x} d={`M${x} ${y} l-6 -14 M${x} ${y} l1 -18 M${x} ${y} l8 -13`} />)}
+      </g>
+      <Apple x={66} y={76} r={27} color={TOMATO} />
+      <Apple x={436} y={24} r={27} color={TOMATO} />
+      <Body path="M640 200 H528 Q476 200 476 150 V112" color={MARIGOLD} width={52} />
+      <Buddy x={474} y={98} r={44} color={MARIGOLD} look={[-0.7, 0.2]} mood="gasp" />
+      <Body path="M-40 410 H330 Q414 410 414 334 Q414 262 330 262 H218 Q142 262 142 190 Q142 126 216 126 H280" color={VIOLET} width={74} />
+      <path d="M366 142 H410 L434 126 M410 142 L434 158" fill="none" stroke="#d3202a" strokeWidth="9" {...round} />
+      <g transform="translate(296 132) scale(0.74)">
+        <ellipse rx="104" ry="84" fill={VIOLET} style={{ stroke: darker(VIOLET) }} strokeWidth="8" />
+        <ellipse rx="100" ry="80" fill="url(#ball)" />
+        <Face look={[0.9, 0]} mood="grin" />
+      </g>
+      <Apple x={286} y={342} r={27} color={COBALT} />
+      <Apple x={520} y={318} r={29} color={TOMATO} />
+    </>
+  );
+}
+
+const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt, sumo: SumoArt, snake: SnakeArt };
 
 /** Decorative: whatever shows it also gives the game's name. */
 export function GameArt({ game }: { game: GameId }) {
   const Picture = ART[game];
   return (
-    <svg className="art" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className="art" viewBox="0 0 600 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <Shading />
       <Picture />
     </svg>
   );

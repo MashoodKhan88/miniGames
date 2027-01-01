@@ -3,10 +3,10 @@ import type { RoomState } from '../../shared/protocol.ts';
 import { GAMES } from './games.ts';
 import { PAINTS } from './paints.ts';
 
-type Props = { room: RoomState; scores: Record<string, number>; selfId: string; out: string[]; holder: string | null };
+type Props = { room: RoomState; scores: Record<string, number>; lengths: Record<string, number>; selfId: string; out: string[]; holder: string | null };
 
 /** How the round is going while one is on; otherwise who has won the most in this room. */
-export function Scoreboard({ room, scores, selfId, out, holder }: Props) {
+export function Scoreboard({ room, scores, lengths, selfId, out, holder }: Props) {
   const live = room.phase === 'round' || room.phase === 'results';
   const wins = new Map(room.standings.map((s) => [s.id, s.wins]));
   const order = live
@@ -28,6 +28,7 @@ export function Scoreboard({ room, scores, selfId, out, holder }: Props) {
             {won > 0 && <span className="wins">{won} {won === 1 ? 'win' : 'wins'}</span>}
             {holder === p.id && <span className="tag danger">bomb</span>}
             {out.includes(p.id) && <span className="tag">out</span>}
+            {live && lengths[p.id] !== undefined && <span className="share">{Math.round(lengths[p.id]!)} <small>long</small></span>}
             {live && !GAMES[room.game].knockout && <span className="share">{Math.round(((scores[p.id] ?? 0) / (GRID_W * GRID_H)) * 100)}%</span>}
           </li>
         );

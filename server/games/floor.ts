@@ -1,11 +1,15 @@
 import { GONE, GRID_H, GRID_W } from '../../shared/constants.ts';
 
-/** What each tile is: 0 when bare, a player's colour + 1 when painted, or CRACKED, SHAKING or GONE. */
+/**
+ * What each tile is: 0 when bare, a player's colour + 1 when painted, or
+ * CRACKED, SHAKING or GONE. In Snake arena, a painted tile is a dot to eat.
+ */
 export class Floor {
   static readonly size = GRID_W * GRID_H;
 
   #tiles: number[] = new Array(Floor.size).fill(0);
-  #counts: number[] = new Array(GONE + 1).fill(0);
+  /** How many tiles there are of each kind, bare ones first */
+  #counts: number[] = [Floor.size, ...new Array<number>(GONE).fill(0)];
   #changed = new Set<number>();
 
   /** Paints every tile whose centre is within `radius` of a point. */
@@ -22,6 +26,10 @@ export class Floor {
     for (let y = top; y < top + size; y++) for (let x = left; x < left + size; x++) this.#set(y * GRID_W + x, value);
   }
 
+  at(x: number, y: number): number {
+    return this.#tiles[y * GRID_W + x] ?? 0;
+  }
+
   /** Clears one player's paint, or everybody's. */
   clear(color?: number): void {
     this.#tiles.forEach((owner, tile) => {
@@ -32,6 +40,11 @@ export class Floor {
   /** How many tiles a colour covers */
   count(color: number): number {
     return this.#counts[color + 1]!;
+  }
+
+  /** How many tiles aren't bare */
+  get painted(): number {
+    return Floor.size - this.#counts[0]!;
   }
 
   tiles(): number[] {

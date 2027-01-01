@@ -52,6 +52,7 @@ export async function createApp({ port, host, mode, timings }: AppOptions): Prom
   function enterLobby(socket: Client): void {
     void socket.join(LOBBY);
     socket.emit('lobby', rooms.summaries());
+    socket.emit('online', io.sockets.sockets.size);
   }
 
   /** Detaches a connection from its room without deciding what happens to the place. */
@@ -171,6 +172,7 @@ export async function createApp({ port, host, mode, timings }: AppOptions): Prom
 
   let ticks = 0;
   let lastLobby = '';
+  let lastOnline = 0;
   const stopClock = startClock(() => {
     rooms.tick();
     if (++ticks % LOBBY_EVERY_TICKS !== 0) return;
@@ -178,6 +180,9 @@ export async function createApp({ port, host, mode, timings }: AppOptions): Prom
     const lobby = JSON.stringify(summaries);
     if (lobby !== lastLobby) io.to(LOBBY).emit('lobby', summaries);
     lastLobby = lobby;
+    const online = io.sockets.sockets.size;
+    if (online !== lastOnline) io.to(LOBBY).emit('online', online);
+    lastOnline = online;
   });
 
   const actualPort = () => (http.address() as AddressInfo).port;
