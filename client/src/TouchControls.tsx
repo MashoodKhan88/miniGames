@@ -9,8 +9,8 @@ const turned = matchMedia('(orientation: portrait)');
 /** A distance on the phone's screen, as seen in the game */
 const inGame = (x: number, y: number) => (turned.matches ? intoTurnedView(x, y) : { x, y });
 
-/** A fixed joystick on the left to steer, and a button on the right to dash. */
-export function TouchControls({ keys }: { keys: KeyState }) {
+/** A fixed joystick on the left to steer, and a button on the right to dash, which some games call something else. */
+export function TouchControls({ keys, dash }: { keys: KeyState; dash: string }) {
   const pad = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
@@ -67,7 +67,7 @@ export function TouchControls({ keys }: { keys: KeyState }) {
       <button className="dash" onPointerDown={() => keys.tapDash()}
         // Pointer presses are handled above; this is for a keyboard or screen reader
         onClick={(e) => { if (e.detail === 0) keys.tapDash(); }}>
-        Dash
+        {dash}
       </button>
     </>
   );

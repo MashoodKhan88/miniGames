@@ -1,13 +1,17 @@
-import { GRID_H, GRID_W, INTERPOLATION_MS, MAX_INTERPOLATION_MS, TICK_MS } from '../../../shared/constants.ts';
+import { DASH_COOLDOWN_TICKS, GRID_H, GRID_W, INTERPOLATION_MS, MAX_INTERPOLATION_MS, TICK_MS } from '../../../shared/constants.ts';
+import { blockBall, stepBall, touchBall } from '../../../shared/football.ts';
 import { createMover, stepMover } from '../../../shared/movement.ts';
 import type {
-  Axis, Bomb, Burst, GameSnapshot, GameTick, Input, Mover, PlayerFrame, Point, PotatoState,
+  Axis, Ball, Bomb, Burst, FootballState, GameSnapshot, GameTick, Goal, Input, Mover, PlayerFrame, Point, PotatoState, Team,
 } from '../../../shared/protocol.ts';
 import { Trail } from '../../../shared/trail.ts';
+import { BallView } from './ballView.ts';
 
 export type PlayerView = {
   id: string; color: number; x: number; y: number; fx: number; fy: number;
-  dashing: boolean; cooldown: number;
+  dashing: boolean;
+  /** How far a dash has recharged, from 0 to 1 */
+  charged: number;
   /** Knocked out of this round */
   out: boolean;
   /** Hot potato: how urgent the bomb looks, if they have it */
@@ -56,6 +60,7 @@ export class ArenaState {
   potato: PotatoState | null = null;
   /** Sumo bump: the radius of the ring, in tiles */
   ring = 0;
+  football: FootballState | null = null;
 
   #me: Mover = createMover(0, 0);
   #myColor: number | null = null;
@@ -77,6 +82,8 @@ export class ArenaState {
   /** Local time minus the server time being drawn. Follows the two above without jumping. */
   #lag: number | null = null;
   #viewedAt = 0;
+  #ball: BallView | null = null;
+  #goals: Goal[] = [];
 
   // Snake arena. Bodies follow the path of the head, which we know already.
   #trails = new Map<string, Trail>();
@@ -100,6 +107,8 @@ export class ArenaState {
     this.out = s.out ?? [];
     this.potato = s.potato ?? null;
     this.ring = s.ring ?? 0;
+    this.football = s.football ?? null;
+    this.#ball = s.football ? new BallView(s.football.ball) : null;
     this.#bursts = [];
     this.#frozen = s.frozen;
     this.#remotes.clear();
@@ -122,6 +131,8 @@ export class ArenaState {
     if (t.bombs) this.bombs = t.bombs;
     if (t.out) this.out = t.out;
     if (t.ring !== undefined) this.ring = t.ring;
+    if (t.football) this.football = t.football;
+    if (t.goal) this.#goals.push(t.goal);
     if (t.potato) this.potato = t.potato;
     if (t.bursts) this.#bursts.push(...t.bursts);
     if (t.lengths) this.#lengths = t.lengths;
@@ -142,6 +153,7 @@ export class ArenaState {
     if (!this.#frozen) {
       stepMover(this.#me, input);
       this.#ahead.push({ x: this.#me.x, y: this.#me.y });
+      this.#ball?.step((ball) => this.#playBall(ball, this.#me));
     }
     this.#pending.push(input);
     this.#offset.x *= EASE_PER_TICK;
@@ -171,11 +183,26 @@ export class ArenaState {
     return views;
   }
 
+  /** Where to draw the ball, in games with one. Call it after `view`, with the same times. */
+  viewBall(now: number, alpha: number): Point | null {
+    if (!this.#ball) return null;
+    return this.#ball.at(now, now - (this.#lag ?? 0), alpha, { id: this.selfId, x: this.#me.x, y: this.#me.y });
+  }
+
   /** Tiles that changed since this was last called, or 'all' after a snapshot. */
   takeDirtyTiles(): number[] | 'all' {
     const dirty = this.#dirty;
     this.#dirty = new Set();
     return dirty === 'all' ? 'all' : [...dirty];
+  }
+
+  /** Mini football: the team we are on */
+  get team(): Team | null {
+    return this.football ? (this.#myColor as Team | null) : null;
+  }
+
+  takeGoals(): Goal[] {
+    return this.#goals.splice(0);
   }
 
   takeBursts(): Burst[] {
@@ -190,6 +217,7 @@ export class ArenaState {
     for (const id of this.#remotes.keys()) if (!present.has(id)) this.#remotes.delete(id);
     for (const id of this.#trails.keys()) if (!present.has(id)) this.#trails.delete(id);
     if (!present.has(this.selfId)) this.#myColor = null;
+    if (this.football) this.#ball?.hear(this.football.ball, time);
 
     for (const frame of frames) {
       const trail = this.#trails.get(frame.id);
@@ -214,12 +242,15 @@ export class ArenaState {
     this.#pending = this.#pending.filter((input) => input.seq > frame.lastSeq);
     const { id: _id, color: _color, lastSeq: _lastSeq, ...corrected } = frame;
     this.#ahead = [];
+    const ball = this.football && { ...this.football.ball };
     if (!this.#frozen) {
       for (const input of this.#pending) {
         stepMover(corrected, input);
         this.#ahead.push({ x: corrected.x, y: corrected.y });
+        if (ball) this.#playBall(ball, corrected);
       }
     }
+    if (ball) this.#ball?.correct(ball, this.#alpha);
 
     const dx = this.#me.x - corrected.x;
     const dy = this.#me.y - corrected.y;
@@ -232,6 +263,17 @@ export class ArenaState {
     this.#offset.x += dx / eased;
     this.#offset.y += dy / eased;
     if (Math.hypot(this.#offset.x, this.#offset.y) > MAX_EASED_TILES) this.#offset = { x: 0, y: 0 };
+  }
+
+  /**
+   * What we expect of the ball in one tick, going by what we do and by opponents
+   * who are in its way. In Mini football, a player's colour is their team.
+   */
+  #playBall(ball: Ball, me: Mover): void {
+    const { mouth } = this.football!;
+    touchBall(ball, { id: this.selfId, team: (this.#myColor ?? 0) as Team, mover: me }, mouth);
+    for (const [id, { color, path }] of this.#remotes) blockBall(ball, { id, team: color as Team, mover: path.at(-1)!.frame });
+    stepBall(ball, mouth);
   }
 
   /** Starts new bodies for snakes, in place of any they had. */
@@ -253,7 +295,8 @@ export class ArenaState {
 
   #toView(id: string, color: number, x: number, y: number, m: Mover): PlayerView {
     return {
-      id, color, x, y, fx: m.fx, fy: m.fy, dashing: m.dashTicks > 0, cooldown: m.cooldown,
+      id, color, x, y, fx: m.fx, fy: m.fy, dashing: m.dashTicks > 0,
+      charged: 1 - m.cooldown / (m.recharge ?? DASH_COOLDOWN_TICKS),
       out: this.out.includes(id),
       bomb: this.potato?.holder === id ? this.potato.stage : null,
       body: null,

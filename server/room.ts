@@ -166,7 +166,10 @@ export class Room {
     this.#send.all('tick', this.#game.changes());
 
     const timeUp = this.#phaseLeft !== null && --this.#phaseLeft <= 0;
-    if (timeUp || (this.#phase === 'round' && this.#game.finished)) this.#advance();
+    if (timeUp && this.#phase === 'round' && this.#game.extraTime?.()) {
+      this.#phaseLeft = null;
+      this.#announce();
+    } else if (timeUp || (this.#phase === 'round' && this.#game.finished)) this.#advance();
   }
 
   #advance(): void {
@@ -185,6 +188,7 @@ export class Room {
     this.#phase = phase;
     const endless = phase === 'warmup' || (phase === 'round' && !this.#game.timed);
     this.#phaseLeft = endless ? null : this.#timings[phase as keyof Timings];
+    if (phase === 'round' && this.#phaseLeft !== null) this.#phaseLeft *= this.#game.length ?? 1;
     if (phase === 'countdown' || phase === 'warmup') this.#game.reset(phase === 'warmup');
     this.#game.setFrozen(phase === 'countdown' || phase === 'results');
     this.#send.all('snapshot', this.#game.snapshot());
@@ -194,11 +198,11 @@ export class Room {
   #scoreRound(): RoundResult[] {
     const scores = this.#game.scores();
     const best = Math.max(...Object.values(scores));
+    const winners = this.#game.winners?.() ?? Object.keys(scores).filter((id) => scores[id]! > 0 && scores[id] === best);
     return this.#members
       .map((member) => {
-        const score = scores[member.id] ?? 0;
-        const share = score / this.#game.maxScore;
-        const won = score > 0 && score === best;
+        const share = (scores[member.id] ?? 0) / this.#game.maxScore;
+        const won = winners.includes(member.id);
         if (won) member.wins++;
         member.totalShare += share;
         return { id: member.id, name: member.name, color: member.color, share, won };

@@ -24,6 +24,12 @@ export interface MiniGame {
   readonly maxScore: number;
   /** Whether a round has a time limit. Either way, it ends early once `finished`. */
   readonly timed: boolean;
+  /** How long a round is, if not 1 times the usual */
+  readonly length?: number;
   /** Whether the round has been decided */
   readonly finished: boolean;
+  /** Called when time runs out. Returns true to play on until `finished`. */
+  extraTime?(): boolean;
+  /** Who has won. If a game doesn't say, it is whoever scored the most. */
+  winners?(): string[];
 }

@@ -25,7 +25,7 @@ export function stepMover(m: Mover, input: Input): void {
 
   if (input.dash && m.cooldown === 0) {
     m.dashTicks = DASH_TICKS;
-    m.cooldown = DASH_COOLDOWN_TICKS;
+    m.cooldown = m.recharge ?? DASH_COOLDOWN_TICKS;
   }
 
   const pushed = Math.hypot(m.vx, m.vy);

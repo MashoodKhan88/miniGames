@@ -9,6 +9,8 @@ type GameInfo = {
   hint: string;
   /** Whether players go out one by one, rather than all playing to the end for points */
   knockout: boolean;
+  /** What the dash button says, if not "Dash" */
+  dash?: string;
   /** What happened to a player who went out: told to them, and to everyone else */
   death?: { you: string; them: string };
 };
@@ -74,5 +76,18 @@ export const GAMES: Record<GameId, GameInfo> = {
     hint: 'Eat berries to grow. Don’t run into other snakes or the hedge. Dash to cut people off.',
     knockout: true,
     death: { you: 'You crashed', them: 'crashed' },
+  },
+  football: {
+    name: 'Mini Football',
+    pitch: 'Two teams, one ball. Get it in the other team’s goal.',
+    rules: [
+      'Run into the ball and it sticks to your feet. Press Kick to shoot the way you’re facing.',
+      'Touch whoever has the ball to steal it. Kick also makes you dash, and dashing into them sends them flying.',
+      'First to 5 goals wins, or whoever is ahead after 90 seconds.',
+      'If it’s level, the next goal wins, and the goals get wider until someone scores.',
+    ],
+    hint: 'Run into the ball to take it, then kick. Touch whoever has it to steal it.',
+    knockout: false,
+    dash: 'Kick',
   },
 };

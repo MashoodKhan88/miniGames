@@ -24,6 +24,8 @@ export type Mover = {
   vy: number;
   /** Snakes only: how far they can turn in one tick, in radians. They never stop. */
   turn?: number;
+  /** How many ticks a dash takes to recharge, if not the usual */
+  recharge?: number;
 };
 
 // --- The game on the floor ---------------------------------------------------
@@ -35,6 +37,25 @@ export type Burst = { x: number; y: number; color: number; hit?: true };
 
 /** Hot potato: who has the bomb, and how urgent it looks */
 export type PotatoState = { holder: string | null; stage: 0 | 1 | 2 };
+
+/** Mini football: 0 defends the left and 1 the right */
+export type Team = 0 | 1;
+/** Mini football. Speeds are in tiles per second. */
+export type Ball = Point & {
+  vx: number;
+  vy: number;
+  /** Who has it at their feet */
+  holder: string | null;
+  /** Who touched it last, and their team */
+  last: string | null;
+  team: Team | null;
+  /** Ticks until it can be stolen, or until whoever kicked it can touch it again */
+  safe: number;
+};
+/** `mouth` is how far each goal reaches either side of the middle, in tiles */
+export type FootballState = { ball: Ball; goals: [number, number]; mouth: number };
+/** Who the goal counts for, and who touched the ball last */
+export type Goal = { team: Team; by: string | null; own: boolean };
 
 /** Everything needed to draw the floor from nothing. */
 export type GameSnapshot = {
@@ -57,6 +78,9 @@ export type GameSnapshot = {
   lengths?: Record<string, number>;
   /** Snake arena: each body from the head back, as x, y, x, y and so on */
   bodies?: Record<string, number[]>;
+  /** Mini football. Each player's colour is their team's. */
+  football?: FootballState;
+  teams?: Record<string, Team>;
 };
 
 /** What changed since the previous tick. */
@@ -75,6 +99,11 @@ export type GameTick = {
   lengths?: Record<string, number>;
   /** Only for snakes that have just started again. Otherwise, a body follows its head. */
   bodies?: Record<string, number[]>;
+  football?: FootballState;
+  /** Only when someone joins, leaves or changes sides */
+  teams?: Record<string, Team>;
+  /** Someone has just scored */
+  goal?: Goal;
 };
 
 // --- Rooms -------------------------------------------------------------------

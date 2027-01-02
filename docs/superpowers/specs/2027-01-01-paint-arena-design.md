@@ -92,9 +92,24 @@ All of these rules are **(call)**.
 - Warm-up is practice: crash and you start again with a new snake.
 - The server sends where each head is and how long each snake is. Browsers already know the path each head took, so they work out the bodies themselves. Whole bodies are only sent to people who have just arrived, and when a snake starts again.
 
+## Sixth mini-game: Mini Football
+
+Requested as "very easy and much fun to play". The rest is **(call)**.
+
+- Two teams, Blue on the left and Yellow on the right, evened out at the start of each match. Everyone wears their team's colour everywhere on screen. A team that is a player short is 6% faster.
+- **Easy to control:** touching a loose ball takes it, and it stays at your feet and swings round as you turn. Dash kicks it the way you face, and a kick within 40 degrees of the goal bends to go in. Joysticks and keys only steer in 8 directions, so without this most shots would miss.
+- **Easy to win back:** touching an opponent who has the ball takes it and pushes them away. Carrying it makes you 12% slower. Dashing into someone sends them flying and takes the ball. It can't be stolen for 0.6 s after it changes hands.
+- Opponents can't catch a ball faster than 17 tiles a second; it bounces off them. Team-mates can, so passing works.
+- The pitch has round corners, so the ball never gets stuck.
+- After a goal there are 1.8 s to celebrate and 0.8 s to get ready. The ball starts 3 tiles nearer to the team that let it in.
+- The first to 5 goals wins, or whoever is ahead after 90 s. If it is level, the next goal wins, and the goals widen from 10 tiles to 20 over 20 s. After 45 s without a goal it is a draw, so a match always ends.
+- Own goals count for the other team and for no player. Everyone on the winning team gets the win.
+- In 200 simulated matches there were 6 or 7 goals on average, and the ball changed hands about 40 times a minute.
+- **The ball and lag:** you are drawn in the present and everyone else slightly in the past. The ball is predicted in the browser while it is yours or near you, and drawn in the past while someone else has it, sliding between the two (`ballView.ts`). Stealing is decided only by the server.
+
 ## How the games look
 
-Each game has its own place: an artist's studio, a kitchen with a hot stove around it, stone slabs over lava, a sumo ring in a pond, and a garden with a hedge around it.
+Each game has its own place: an artist's studio, a kitchen with a hot stove around it, stone slabs over lava, a sumo ring in a pond, a garden with a hedge around it, and a small football stadium.
 
 - This changes only how things look. Decorations never block anyone, and the server knows nothing about them.
 - Everything is drawn in code, so there are no image files. Backgrounds are drawn once into a texture and then copied to the screen each frame.

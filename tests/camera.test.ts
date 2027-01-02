@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { followCamera, wholeFloor } from '../client/src/game/camera.ts';
+import { followCamera, wholeFloor, leanTowards } from '../client/src/game/camera.ts';
 import { GRID_H, GRID_W, PLAYER_RADIUS } from '../shared/constants.ts';
 
 const PHONES = [[844, 390], [667, 375], [915, 412], [1180, 820]] as const;
@@ -39,4 +39,13 @@ test('on a computer you see the whole floor, in the middle, with its surrounding
   assert.ok(c.x < -1 && c.y < -1 && right > GRID_W + 1 && bottom > GRID_H + 1);
   assert.ok(Math.abs(c.x + right - GRID_W) < 1e-6 && Math.abs(c.y + bottom - GRID_H) < 1e-6);
   assert.ok(c.scale > (960 / GRID_W) * 0.9, 'the floor is still nearly as big as it can be');
+});
+
+test('the view leans towards the ball, but never so far that you leave the screen', () => {
+  const me = { x: 10, y: 13 };
+  assert.ok(leanTowards(me, { x: 20, y: 13 }).x > me.x);
+  for (const x of [1, 47]) for (const y of [1, 26]) {
+    const look = leanTowards(me, { x, y });
+    assert.ok(Math.abs(look.x - me.x) <= 8 && Math.abs(look.y - me.y) <= 3);
+  }
 });

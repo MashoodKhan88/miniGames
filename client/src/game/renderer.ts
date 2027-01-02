@@ -1,10 +1,11 @@
 import {
-  BOMB_RADIUS, DASH_COOLDOWN_TICKS, type GameId, GRID_H, GRID_W, PLAYER_RADIUS,
+  BOMB_RADIUS, type GameId, GRID_H, GRID_W, PLAYER_RADIUS,
 } from '../../../shared/constants.ts';
-import type { Bomb, Burst } from '../../../shared/protocol.ts';
+import type { Bomb, Burst, Goal, Point } from '../../../shared/protocol.ts';
 import { DANGER, INK, PAINTS } from '../paints.ts';
 import type { ArenaState, PlayerView } from './arenaState.ts';
-import { followCamera, sharpness, wholeFloor, type Camera } from './camera.ts';
+import { Football } from './ball.ts';
+import { followCamera, leanTowards, sharpness, wholeFloor, type Camera } from './camera.ts';
 import { createGround, type Ground } from './ground.ts';
 import { Particles } from './particles.ts';
 import { drawSnakeBody, drawTongue } from './snake.ts';
@@ -27,7 +28,7 @@ const WOBBLE_MS = 380;
 const WOBBLE_REACH = 2.6;
 const DUST: Record<GameId, string[]> = {
   paint: ['#fff', '#e5d6c0'], potato: ['#fff', '#f0d6bf'], floor: ['#c9cfdb', '#9aa3b5'], sumo: ['#fbe6bd', '#d9ae6c'],
-  snake: ['#f3ffd9', '#9cc46a'],
+  snake: ['#f3ffd9', '#9cc46a'], football: ['#d5f2b5', '#7cc26a'],
 };
 /** What flies up when a player falls */
 const SPLASH: Partial<Record<GameId, string[]>> = { floor: ['#ffd257', '#ff8a2a', '#ff4a1c'], sumo: ['#fff', '#bfe9fa', '#7fd0ee'] };
@@ -61,6 +62,7 @@ export class Renderer {
   #looking: { x: number; y: number; at: number } | null = null;
   #glide = { x: 0, y: 0 };
   #celebrated = '';
+  #football = new Football();
   #stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement | null, game: GameId) {
@@ -79,7 +81,9 @@ export class Renderer {
     // Your own player comes last in the list, so it is drawn on top
     const players = arena.view(now, alpha);
     const me = players.find((p) => p.id === arena.selfId) ?? null;
-    const camera = this.#map ? this.#glideTo(followCamera(width, height, me), now) : wholeFloor(width, height);
+    const ball = arena.viewBall(now, alpha);
+    const target = me && ball ? leanTowards(me, ball) : me;
+    const camera = this.#map ? this.#glideTo(followCamera(width, height, target), now) : wholeFloor(width, height);
     this.#noteWhoIsOut(players, now);
     const { scale } = camera;
     this.#ground.update(arena, arena.takeDirtyTiles(), now);
@@ -97,6 +101,10 @@ export class Renderer {
       if (!burst.hit) this.#ground.mark?.(burst);
       if (!still) this.#throwBits(burst, players, now);
     }
+    for (const goal of arena.takeGoals()) {
+      this.#ground.shake?.(goal.team, now);
+      if (!still) this.#cheer(goal, now);
+    }
     if (!still) this.#decorate(players, winners, camera, now);
     this.#bursts = this.#bursts.filter((b) => now - b.start < (this.#falls && !b.hit ? FALL_MS : BURST_MS));
     if (!still) for (const burst of this.#bursts) if (!burst.hit) this.#drawBurst(burst, now);
@@ -104,12 +112,16 @@ export class Renderer {
     for (const { body, color } of players) if (body) drawSnakeBody(ctx, body, PAINTS[color]!);
     for (const player of players) if (!player.body) this.#drawShadow(player, now);
     this.#dust.draw(ctx, now);
+    if (ball) this.#football.draw(ctx, ball, now, still);
+    this.#ground.drawOver?.(ctx, now, still);
     for (const player of players) this.#drawPlayer(player, player.id === arena.selfId, now);
     for (const burst of this.#bursts) if (burst.hit) this.#drawHit(burst, now);
     this.#particles.draw(ctx, now);
     for (const player of players) if (this.#solidity(player, now) > 0.1) this.#drawName(names.get(player.id) ?? '', player, scale);
 
-    if (this.#map && this.#frame++ % MAP_EVERY_FRAMES === 0) this.#drawMap(this.#map, arena, players, camera);
+    if (this.#map && ball) this.#pointTo(ball, camera);
+
+    if (this.#map && this.#frame++ % MAP_EVERY_FRAMES === 0) this.#drawMap(this.#map, arena, players, ball, camera);
   }
 
   /** Whether going out means falling, in this game */
@@ -158,6 +170,17 @@ export class Renderer {
     else this.#particles.scatter(x, y, now, 20, this.#game === 'potato' ? [own, '#ffb60a', INK, '#ff6a2a'] : [own, own, '#fff'], 12);
   }
 
+  /** Streamers out of the goal, in the colour of whoever scored */
+  #cheer({ team }: Goal, now: number): void {
+    const [x, way] = team === 0 ? [GRID_W, -1] : [0, 1];
+    for (let i = 0; i < 70; i++) {
+      this.#particles.add({
+        x, y: GRID_H / 2 + (Math.random() - 0.5) * 10, vx: way * Math.random() * 16, vy: -4 + (Math.random() - 0.5) * 14, gravity: 7,
+        size: 0.2 + Math.random() * 0.2, color: [PAINTS[team]!, PAINTS[team]!, '#fff'][i % 3]!, life: 1000 + Math.random() * 800, paper: true,
+      }, now);
+    }
+  }
+
   /** Dust behind anyone dashing, and confetti when someone wins */
   #decorate(players: PlayerView[], winners: string[], camera: Camera, now: number): void {
     for (const p of players) {
@@ -182,7 +205,33 @@ export class Renderer {
     }
   }
 
-  #drawMap(map: HTMLCanvasElement, arena: ArenaState, players: PlayerView[], camera: Camera): void {
+  /** An arrow at the edge of the screen, when the ball is somewhere beyond it */
+  #pointTo(ball: Point, { scale, x, y }: Camera): void {
+    const inset = 2.2;
+    const right = x + this.#canvas.width / scale;
+    const bottom = y + this.#canvas.height / scale;
+    if (ball.x > x - 0.5 && ball.x < right + 0.5 && ball.y > y - 0.5 && ball.y < bottom + 0.5) return;
+    const at = { x: Math.min(right - inset, Math.max(x + inset, ball.x)), y: Math.min(bottom - inset, Math.max(y + inset, ball.y)) };
+    const ctx = this.#ctx;
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.rotate(Math.atan2(ball.y - at.y, ball.x - at.x));
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.22;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(1.3, 0);
+    ctx.lineTo(-0.6, -1);
+    ctx.lineTo(-0.1, 0);
+    ctx.lineTo(-0.6, 1);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  #drawMap(map: HTMLCanvasElement, arena: ArenaState, players: PlayerView[], ball: Point | null, camera: Camera): void {
     const scale = 6;
     map.width = GRID_W * scale;
     map.height = GRID_H * scale;
@@ -214,6 +263,10 @@ export class Renderer {
       ctx.lineWidth = 0.8;
       ctx.fill();
       ctx.stroke();
+    }
+    if (ball) {
+      disc(ctx, ball.x, ball.y, 1.5, INK);
+      disc(ctx, ball.x, ball.y, 1.1, '#fff');
     }
     // The part of the floor on screen
     ctx.strokeStyle = INK;
@@ -248,7 +301,6 @@ export class Renderer {
 
     if (isMe) {
       // A ring that empties when you dash and fills as the next one charges
-      const charged = 1 - p.cooldown / DASH_COOLDOWN_TICKS;
       ctx.lineWidth = 0.24;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
       ctx.beginPath();
@@ -257,7 +309,7 @@ export class Renderer {
       ctx.lineWidth = 0.16;
       ctx.strokeStyle = INK;
       ctx.beginPath();
-      ctx.arc(0, 0, PLAYER_RADIUS + 0.34, -Math.PI / 2, -Math.PI / 2 + charged * Math.PI * 2);
+      ctx.arc(0, 0, PLAYER_RADIUS + 0.34, -Math.PI / 2, -Math.PI / 2 + p.charged * Math.PI * 2);
       ctx.stroke();
     }
 

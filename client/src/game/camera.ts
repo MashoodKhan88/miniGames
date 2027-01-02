@@ -1,4 +1,5 @@
 import { GRID_H, GRID_W } from '../../../shared/constants.ts';
+import type { Point } from '../../../shared/protocol.ts';
 
 /**
  * Canvas pixels for each pixel of the page. Some phones have 3 or more, but
@@ -27,6 +28,16 @@ export function followCamera(width: number, height: number, player: { x: number;
     x: startOfView(x, TILES_ACROSS, GRID_W, MARGIN_X),
     y: startOfView(y, height / scale, GRID_H, MARGIN_Y),
   };
+}
+
+/** How far the view leans from the player towards the ball, and the most it can, in tiles */
+const LEAN = 0.35;
+const MOST_LEAN = { x: 8, y: 3 };
+
+/** Where to look so that you can see yourself and, most of the time, the ball. */
+export function leanTowards(player: Point, ball: Point): Point {
+  const lean = (from: number, to: number, most: number) => from + Math.max(-most, Math.min(most, (to - from) * LEAN));
+  return { x: lean(player.x, ball.x, MOST_LEAN.x), y: lean(player.y, ball.y, MOST_LEAN.y) };
 }
 
 /** How much to show on either side of the floor on big screens, in tiles */

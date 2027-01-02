@@ -28,11 +28,11 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
   return (
     <main className="touch-room">
       <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} winners={winnersOf(room)} follow />
-      <TouchControls keys={keys} />
+      <TouchControls keys={keys} dash={GAMES[room.game].dash ?? 'Dash'} />
 
-      <Scoreboard room={room} scores={net.scores} lengths={net.lengths} selfId={selfId} out={net.out} holder={net.holder} />
+      <Scoreboard room={room} scores={net.scores} lengths={net.lengths} selfId={selfId} out={net.out} holder={net.holder} teams={net.teams} />
       <div className="top">
-        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} out={net.out} holder={net.holder} />
+        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} out={net.out} holder={net.holder} goals={net.goals} />
         {warmup && <div className="invite"><span className="room-code">{room.code}</span><CopyLink link={link} /></div>}
       </div>
       <div className="corner">
@@ -52,7 +52,7 @@ export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }:
         <RecentMessages messages={net.chat} />
         {warmup && <p className="hint">{GAMES[room.game].hint}</p>}
       </div>
-      <Overlays room={room} selfId={selfId} secondsLeft={secondsLeft} online={net.online} deaths={net.deaths} />
+      <Overlays room={room} selfId={selfId} secondsLeft={secondsLeft} net={net} />
 
       {/* Outside the turned part, so it is the same way up as the phone's keyboard */}
       {open === 'chat' && createPortal(

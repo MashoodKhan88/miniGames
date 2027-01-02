@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { GameId } from '../../shared/constants.ts';
 import type {
-  ChatMessage, ClientToServer, Input, JoinReply, RoomState, RoomSummary, ServerToClient,
+  ChatMessage, ClientToServer, FootballState, Goal, Input, JoinReply, RoomState, RoomSummary, ServerToClient, Team,
 } from '../../shared/protocol.ts';
 import { ArenaState } from './game/arenaState.ts';
 import { whoDied } from './game/deaths.ts';
@@ -12,6 +12,7 @@ import { gamePage, goTo, HOME, roomInUrl, roomPage } from './route.ts';
 export type Death = { key: number; id: string; place: number | null };
 /** As long as the animations in styles.css */
 const DEATH_SHOWN_MS = 2800;
+const GOAL_SHOWN_MS = 1800;
 
 /**
  * The connection to the server, and everything the screens need to know from it.
@@ -45,10 +46,14 @@ export type NetState = {
   lengths: Record<string, number>;
   /** Hot potato only: who has the bomb */
   holder: string | null;
+  /** Mini football only: which team everyone is on, the score, and a goal in the last moment */
+  teams: Record<string, Team> | null;
+  goals: FootballState['goals'] | null;
+  goal: (Goal & { key: number }) | null;
   chat: ChatMessage[];
 };
 
-const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], deaths: [], lengths: {}, holder: null, chat: [] };
+const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], deaths: [], lengths: {}, holder: null, teams: null, goals: null, goal: null, chat: [] };
 
 let state: NetState = {
   online: false, resuming: savedPlace() !== null, lobby: null, peopleOnline: null, lanOrigin: null, notice: null, ...NO_ROOM,
@@ -87,7 +92,8 @@ socket.on('room', (room) => update({
 }));
 socket.on('snapshot', (snapshot) => {
   state.arena?.applySnapshot(snapshot, performance.now());
-  update({ scores: snapshot.scores, out: snapshot.out ?? [], lengths: snapshot.lengths ?? {}, holder: snapshot.potato?.holder ?? null });
+  update({ scores: snapshot.scores, out: snapshot.out ?? [], lengths: snapshot.lengths ?? {}, holder: snapshot.potato?.holder ?? null,
+    teams: snapshot.teams ?? null, goals: snapshot.football?.goals ?? null });
 });
 socket.on('tick', (tick) => {
   state.arena?.applyTick(tick, performance.now());
@@ -96,6 +102,9 @@ socket.on('tick', (tick) => {
   for (const id of whoDied(state.out, tick)) announceDeath(id, tick.players.length - tick.out!.length);
   // These come with every tick, but the screens only need to hear of a change
   if (tick.out && tick.out.join() !== state.out.join()) update({ out: tick.out });
+  if (tick.teams) update({ teams: tick.teams });
+  if (tick.football && tick.football.goals.join() !== state.goals?.join()) update({ goals: tick.football.goals });
+  if (tick.goal) announceGoal(tick.goal);
   if (tick.potato && tick.potato.holder !== state.holder) update({ holder: tick.potato.holder });
 });
 socket.on('chatHistory', (chat) => update({ chat }));
@@ -110,6 +119,13 @@ function announceDeath(id: string, stillIn: number): void {
   const key = ++deathCount;
   update({ deaths: [...state.deaths, { key, id, place: stillIn > 0 ? stillIn + 1 : null }] });
   setTimeout(() => update({ deaths: state.deaths.filter((d) => d.key !== key) }), DEATH_SHOWN_MS);
+}
+
+let goalCount = 0;
+function announceGoal(goal: Goal): void {
+  const key = ++goalCount;
+  update({ goal: { ...goal, key } });
+  setTimeout(() => { if (state.goal?.key === key) update({ goal: null }); }, GOAL_SHOWN_MS);
 }
 
 function enterRoom(reply: Extract<JoinReply, { ok: true }>): void {

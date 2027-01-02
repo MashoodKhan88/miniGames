@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { MIN_PLAYERS } from '../../shared/constants.ts';
-import type { RoomState, RoundResult } from '../../shared/protocol.ts';
+import { ENOUGH_GOALS } from '../../shared/football.ts';
+import type { FootballState, RoomState, RoundResult } from '../../shared/protocol.ts';
 import { GAMES } from './games.ts';
-import { type Death, startGame } from './net.ts';
-import { PAINTS } from './paints.ts';
+import { type Death, type NetState, startGame } from './net.ts';
+import { PAINTS, TEAMS } from './paints.ts';
 import { copyText } from './share.ts';
 
 // Pieces shared by the computer and phone versions of the room.
 
-type StatusProps = { room: RoomState; selfId: string; secondsLeft: number; out: string[]; holder: string | null };
+type StatusProps = { room: RoomState; selfId: string; secondsLeft: number; out: string[]; holder: string | null; goals: FootballState['goals'] | null };
 
 /** The timer during a round; otherwise what is happening and what to do about it. */
-export function Status({ room, selfId, secondsLeft, out, holder }: StatusProps) {
+export function Status({ room, selfId, secondsLeft, out, holder, goals }: StatusProps) {
   const [problem, setProblem] = useState<string | null>(null);
 
   if (room.phase === 'round' && GAMES[room.game].knockout) {
@@ -21,10 +22,11 @@ export function Status({ room, selfId, secondsLeft, out, holder }: StatusProps) 
     // Games without a time limit end when there is one player left
     if (room.msLeft === null) return <p className="status">{left} still in</p>;
   }
+  if (room.phase === 'round' && goals) return <Match goals={goals} secondsLeft={room.msLeft === null ? null : secondsLeft} />;
   if (room.phase === 'round') {
     return (
       <p className={secondsLeft <= 10 ? 'timer ending' : 'timer'} role="timer">
-        {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+        {clock(secondsLeft)}
       </p>
     );
   }
@@ -45,22 +47,63 @@ export function Status({ room, selfId, secondsLeft, out, holder }: StatusProps) 
   );
 }
 
-type OverlayProps = { room: RoomState; selfId: string; secondsLeft: number; online: boolean; deaths: Death[] };
+const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** Mini football: the score, with the time left in the middle, or null in extra time */
+function Match({ goals, secondsLeft }: { goals: FootballState['goals']; secondsLeft: number | null }) {
+  const score = (team: 0 | 1) => <b className={`team-${team}`} aria-label={`${TEAMS[team].name}: ${goals[team]}`}>{goals[team]}</b>;
+  return (
+    <div className="match">
+      {score(0)}
+      {secondsLeft === null
+        ? <p className="next-goal" role="alert">Next goal wins</p>
+        : <p className={secondsLeft <= 10 ? 'timer ending' : 'timer'} role="timer">{clock(secondsLeft)}</p>}
+      {score(1)}
+    </div>
+  );
+}
+
+type OverlayProps = { room: RoomState; selfId: string; secondsLeft: number; net: NetState };
 
 /** What is shown over the arena: the countdown, who died, the results, or that we are offline. */
-export function Overlays({ room, selfId, secondsLeft, online, deaths }: OverlayProps) {
+export function Overlays({ room, selfId, secondsLeft, net }: OverlayProps) {
+  const { online, deaths, teams, goals, goal } = net;
   const justStarted = useJustStarted(room.phase);
   const mine = deaths.find((d) => d.id === selfId);
   return (
     <>
       {/* The key makes each number a new element, so that each one pops in */}
       {room.phase === 'countdown' && <p className="countdown" aria-live="assertive"><span key={secondsLeft}>{secondsLeft}</span></p>}
+      {room.phase === 'countdown' && teams?.[selfId] !== undefined && <YourTeam team={teams[selfId]!} />}
+      {goal && (room.phase === 'round' || room.phase === 'warmup') && <Scored key={goal.key} goal={goal} room={room} />}
       {justStarted && <p className="countdown go"><span>Go!</span></p>}
       {room.phase === 'round' && mine && <YouDied key={mine.key} place={mine.place} how={GAMES[room.game].death?.you} />}
       {room.phase === 'round' && <Fallen room={room} deaths={deaths.filter((d) => d !== mine)} />}
-      {room.phase === 'results' && room.results && <Results results={room.results} ranked={GAMES[room.game].knockout} />}
+      {room.phase === 'results' && room.results && (
+        <Results results={room.results} ranked={GAMES[room.game].knockout} match={goals && teams && { goals, teams }} />
+      )}
       {!online && <p className="reconnecting" role="status">Reconnecting…</p>}
     </>
+  );
+}
+
+/** Mini football: shown before a match, so that nobody runs the wrong way */
+function YourTeam({ team }: { team: 0 | 1 }) {
+  return (
+    <p className={`your-team team-${team}`}>
+      You’re on the {TEAMS[team].name.toLowerCase()} team. Score on the {team === 0 ? 'right' : 'left'}
+    </p>
+  );
+}
+
+function Scored({ goal: { team, by, own }, room }: { goal: NonNullable<NetState['goal']>; room: RoomState }) {
+  useEffect(() => { navigator.vibrate?.(120); }, []);
+  const name = room.players.find((p) => p.id === by)?.name;
+  return (
+    <div className="goal" role="alert">
+      <strong className={`team-${team}`}>Goal!</strong>
+      <p>{name ? (own ? `${name} put it in their own goal` : `${name} scores for ${TEAMS[team].name}`) : `${TEAMS[team].name} score`}</p>
+    </div>
   );
 }
 
@@ -112,8 +155,39 @@ function useJustStarted(phase: RoomState['phase']): boolean {
 export const winnersOf = (room: RoomState): string[] =>
   room.phase === 'results' ? (room.results ?? []).filter((r) => r.won).map((r) => r.id) : [];
 
+type Side = { goals: FootballState['goals']; teams: NonNullable<NetState['teams']> };
+
+/** Mini football: who won, and who scored */
+function MatchResults({ results, goals, teams }: { results: RoundResult[] } & Side) {
+  const winner = results.find((r) => r.won);
+  const team = winner && teams[winner.id];
+  return (
+    <section className="results" aria-live="polite">
+      <h2>{team === undefined ? 'It’s a draw' : `${TEAMS[team].name} win`}</h2>
+      <div className="sides">
+        {([0, 1] as const).map((side) => (
+          <div key={side}>
+            <b className={`team-${side}`} aria-label={`${TEAMS[side].name}: ${goals[side]}`}>{goals[side]}</b>
+            <ul>
+              {results.filter((r) => teams[r.id] === side).map((r) => (
+                <li key={r.id}><span className="who-name">{r.name}</span><Balls count={Math.round(r.share * ENOUGH_GOALS)} /></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const Balls = ({ count }: { count: number }) =>
+  count === 0 ? null : <span className="balls" role="img" aria-label={`${count} ${count === 1 ? 'goal' : 'goals'}`}>{Array.from({ length: count }, (_, i) => <i key={i} />)}</span>;
+
+type ResultsProps = { results: RoundResult[]; ranked: boolean; match: Side | null };
+
 /** `ranked` shows finishing places; otherwise, how much of the floor each player covered. */
-function Results({ results, ranked }: { results: RoundResult[]; ranked: boolean }) {
+function Results({ results, ranked, match }: ResultsProps) {
+  if (match) return <MatchResults results={results} {...match} />;
   const winners = results.filter((r) => r.won).map((r) => r.name);
   const names = new Intl.ListFormat('en').format(winners);
   return (

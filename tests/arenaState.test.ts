@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MiniFootball } from '../server/games/miniFootball.ts';
 import { SumoBump } from '../server/games/sumoBump.ts';
 import { ArenaState } from '../client/src/game/arenaState.ts';
 import { PaintArena } from '../server/games/paintArena.ts';
@@ -294,4 +295,71 @@ test('someone who is out has no body', () => {
   const { turn: _, ...ghost } = snake('other', 30);
   arena.applyTick({ tick: 1, frozen: false, tiles: [], players: [snake('me', 10), ghost], out: ['other'] }, TICK_MS);
   assert.equal(arena.view(600, 1).find((p) => p.id === 'other')!.body, null);
+});
+
+/**
+ * A football match over a connection with `lag` ticks each way. `controls` says
+ * what both players do; `seen` gets the ball and players as drawn here.
+ */
+function match(lag: number, controls: (tick: number) => Record<'me' | 'other', [Axis, Axis, boolean?]>,
+  seen: (ball: { x: number; y: number }, players: ReturnType<ArenaState['view']>, tick: number, server: MiniFootball) => void, length = 200) {
+  const game = new MiniFootball();
+  game.addPlayer('me', 0);
+  game.addPlayer('other', 1);
+  game.reset(true);
+  const state = new ArenaState('me');
+  state.applySnapshot(game.snapshot(), 0);
+  const toServer: Input[] = [];
+  const toClient: GameTick[] = [];
+  for (let i = 0; i < length; i++) {
+    const { me, other } = controls(i);
+    toServer.push(state.step(me[0], me[1], me[2] ?? false));
+    if (i >= lag) game.input('me', [toServer[i - lag]!]);
+    game.input('other', [{ seq: i + 1, dx: other[0], dy: other[1], dash: other[2] ?? false }]);
+    game.tick();
+    toClient.push(game.changes());
+    const now = (i + 1) * TICK_MS;
+    if (i >= lag) state.applyTick(toClient[i - lag]!, now);
+    const players = state.view(now, 1);
+    seen(state.viewBall(now, 1)!, players, i, game);
+  }
+}
+const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+test('the ball is at your feet as soon as you touch it, however slow the connection', () => {
+  let touched = -1;
+  match(5, () => ({ me: [1, 0], other: [0, 0] }), (ball, players, tick) => {
+    const me = players.find((p) => p.id === 'me')!;
+    if (touched < 0 && distance(me, ball) < 2) touched = tick;
+    if (touched >= 0 && tick > touched + 8 && me.x < 45) assert.ok(distance(me, ball) < 2.4, `${distance(me, ball)} away at ${tick}`);
+  }, 90);
+  assert.ok(touched > 0);
+});
+
+test('a kick shows at once, not when the server hears of it', () => {
+  let kickedAt: { x: number; y: number } | null = null;
+  match(5, (tick) => ({ me: [1, 0, tick === 40], other: [0, 1] }), (ball, _players, tick) => {
+    if (tick === 39) kickedAt = { ...ball };
+    if (tick === 43) assert.ok(distance(ball, kickedAt!) > 3);
+  }, 44);
+});
+
+test('a ball someone else has is drawn at their feet, not ahead of them', () => {
+  let checked = 0;
+  match(4, () => ({ me: [0, 1], other: [-1, 0] }), (ball, players, tick, server) => {
+    if (tick < 70 || server.snapshot().football!.ball.holder !== 'other') return;
+    const other = players.find((p) => p.id === 'other')!;
+    if (other.x < 3) return;
+    checked++;
+    assert.ok(distance(other, ball) < 1.8, `${distance(other, ball)}`);
+  }, 110);
+  assert.ok(checked > 10);
+});
+
+test('the ball never jumps while it changes hands', () => {
+  let before: { x: number; y: number } | null = null;
+  match(4, (tick) => ({ me: [tick < 50 ? 1 : 0, 0, tick === 50], other: [tick > 70 ? -1 : 0, 0] }), (ball, _players, tick) => {
+    if (before && ball.x > 1 && ball.x < GRID_W - 1) assert.ok(distance(ball, before) < 2, `${distance(ball, before)} at ${tick}`);
+    before = { x: ball.x, y: ball.y };
+  }, 90);
 });

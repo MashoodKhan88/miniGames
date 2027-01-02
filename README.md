@@ -7,6 +7,7 @@ Real-time multiplayer mini-games for 2 to 8 people, in the browser. Pick one on 
 - **Sumo Bump:** dash into people to knock them off a ring that keeps shrinking. The last one on it wins.
 - **Falling Floor:** the first step on a slab cracks it. Step on it again, or stay on it, and it falls. Fall with it and you are out. Dash to jump over gaps. The last one standing wins.
 - **Snake Arena:** eat berries to grow. Run into another snake or the hedge and you are out. The last one in wins, or the longest after 60 seconds.
+- **Mini Football:** two teams and one ball. Run into the ball to take it, dash to kick it, and touch whoever has it to steal it. First to 5 goals, or whoever is ahead after 90 seconds.
 
 Built with React, Node.js, Socket.IO and the Canvas API, and written to be read: if you want to see how a real-time game works underneath, start with [How it works](#how-it-works).
 
@@ -30,6 +31,7 @@ Open http://localhost:3000, pick a game, type a name and create a room. To try i
 |---|---|---|
 | Move | W A S D or arrow keys | Joystick |
 | Dash (3 second recharge, shown by your ring) | Space | Dash button |
+| Kick, in Mini Football (1.5 second recharge) | Space | Kick button |
 | Chat | Enter to type, Enter to send, Esc to go back | Chat button |
 
 On a phone the arena fills the screen and always plays sideways, even if the phone's rotation is locked. Android goes full screen by itself. On an iPhone, Safari keeps its address bar unless you use Share > Add to Home Screen and open the game from there.
@@ -50,6 +52,7 @@ shared/            Used by both sides
   protocol.ts        Every message that crosses the network
   movement.ts        Moves one player by one tick
   trail.ts           The path behind a snake's head, which is its body
+  football.ts        How the ball is carried, kicked, blocked and bounced
 server/
   app.ts             Connections, and the clock that drives every room
   room.ts            People, host, phases, chat, standings

@@ -1,10 +1,11 @@
 import { type GameId, GRID_H, GRID_W } from '../../../shared/constants.ts';
-import type { Burst } from '../../../shared/protocol.ts';
+import type { Burst, Team } from '../../../shared/protocol.ts';
 import { FLOOR } from '../paints.ts';
 import type { ArenaState } from './arenaState.ts';
 import { FloorPainter } from './floorPainter.ts';
 import { GardenGround } from './garden.ts';
 import { drawKitchen, drawScorch } from './kitchen.ts';
+import { PitchGround } from './pitch.ts';
 import { RingPainter } from './ring.ts';
 import { SlabPainter } from './slabs.ts';
 import { drawStudio } from './studio.ts';
@@ -20,6 +21,10 @@ export interface Ground {
   mark?(burst: Burst): void;
   /** With `still`, nothing should move by itself */
   draw(ctx: CanvasRenderingContext2D, now: number, still: boolean): void;
+  /** Anything that goes over the ball */
+  drawOver?(ctx: CanvasRenderingContext2D, now: number, still: boolean): void;
+  /** Mini football: a team has scored */
+  shake?(team: Team, now: number): void;
   /** The same with no detail, for the mini-map */
   drawMap(ctx: CanvasRenderingContext2D): void;
 }
@@ -88,6 +93,7 @@ export function createGround(game: GameId, close: boolean): Ground {
   if (game === 'floor') return new SlabPainter(detail);
   if (game === 'sumo') return new RingPainter(detail);
   if (game === 'snake') return new GardenGround(detail);
+  if (game === 'football') return new PitchGround(detail);
   if (game === 'potato') return new KitchenGround(detail, drawKitchen(detail));
   return new PaintGround(close ? 44 : 32, drawStudio(detail));
 }

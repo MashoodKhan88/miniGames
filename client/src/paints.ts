@@ -10,6 +10,9 @@ export const PAINTS = [
   '#8a4b22', // umber
 ] as const;
 
+/** Mini football: 0 defends the left goal and 1 the right. Everyone plays in their team's colour. */
+export const TEAMS = [{ name: 'Blue', color: PAINTS[0] }, { name: 'Yellow', color: PAINTS[1] }] as const;
+
 export const FLOOR = '#f7f9fc';
 /** What lies beyond the edge of the floor */
 export const PRIMER = '#c3cddd';

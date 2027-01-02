@@ -33,7 +33,7 @@ export const MAX_BOMBS = 3;
 export const INPUT_ALLOWANCE = 10;
 
 /** The mini-games. Each room is for one of them. */
-export const GAME_IDS = ['paint', 'potato', 'floor', 'sumo', 'snake'] as const;
+export const GAME_IDS = ['paint', 'potato', 'floor', 'sumo', 'snake', 'football'] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 // Rooms

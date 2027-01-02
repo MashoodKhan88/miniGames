@@ -290,3 +290,27 @@ test('a snake round ends when time is up, or sooner if only one is left', () => 
   while (phase(early.room) === 'round' && waited < 100) { early.room.tick(); waited++; }
   assert.equal(phase(early.room), 'results');
 });
+
+test('a football match that is level goes to extra time, which has no clock', () => {
+  const timings = { ...TIMINGS, countdown: 1, round: 20, results: 5 };
+  const { room, players: [mia] } = setup(['Mia', 'Sam'], timings, 'football');
+  room.start(mia!.playerId);
+  ticks(room, 1);
+  assert.equal(Math.round(room.state().msLeft!), 1000, 'half as long again as other games');
+  ticks(room, 30);
+  assert.equal(phase(room), 'round');
+  assert.equal(room.state().msLeft, null);
+  ticks(room, 3000);
+  for (let i = 0; i < 5 && phase(room) !== 'results'; i++) room.tick();
+  assert.equal(room.state().standings.reduce((n, s) => n + s.wins, 0), 0, 'nobody wins a draw');
+});
+
+test('everyone on the winning football team gets the win', () => {
+  const { room, players } = setup(['Mia', 'Sam', 'Lee'], { ...TIMINGS, countdown: 1 }, 'football');
+  room.start(players[0]!.playerId);
+  ticks(room, 1);
+  room.leave(players[1]!.playerId);
+  ticks(room, 1);
+  assert.equal(phase(room), 'results');
+  assert.deepEqual(room.state().results!.map((r) => r.won), [true, true]);
+});

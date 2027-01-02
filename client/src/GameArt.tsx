@@ -226,7 +226,46 @@ function SnakeArt() {
   );
 }
 
-const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt, sumo: SumoArt, snake: SnakeArt };
+function FootballArt() {
+  const net = Array.from({ length: 9 }, (_, i) => i);
+  const spots: [number, number, number][] = [[0, 0, 0], [66, -14, 72], [22, 64, 20], [-54, 40, 40], [-56, -36, 8], [18, -68, 55]];
+  return (
+    <>
+      <rect width="600" height="480" fill="#5bb551" />
+      {[0, 2, 4].map((i) => <path key={i} d={`M${i * 130 - 120} 480 L${i * 110 + 20} 96 H${i * 110 + 130} L${i * 130 + 10} 480 Z`} fill="#4fa647" />)}
+      {/* The crowd */}
+      <rect width="600" height="84" fill="#2c3566" />
+      {Array.from({ length: 30 }, (_, i) => (
+        <circle key={i} cx={(i % 15) * 42 + (i > 14 ? 24 : 4)} cy={i > 14 ? 62 : 26} r="17" fill={[COBALT, MARIGOLD, '#fff', COBALT, TOMATO, MARIGOLD, PINK][(i * 5) % 7]} stroke={INK} strokeOpacity="0.35" strokeWidth="3" />
+      ))}
+      <rect y="80" width="600" height="22" fill="#fff" />
+      {[1, 3, 5].map((i) => <rect key={i} x={i * 100} y="80" width="100" height="22" fill={i === 3 ? MARIGOLD : COBALT} />)}
+      <ellipse cx="120" cy="420" rx="190" ry="74" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="8" />
+      {/* The goal */}
+      <path d="M430 92 H640 V370 H470 Z" fill="#2f7a34" opacity="0.55" />
+      <g stroke="#fff" strokeOpacity="0.6" strokeWidth="3">
+        {net.map((i) => <path key={i} d={`M${432 + i * 24} 96 L${468 + i * 22} 372 M${432 + i * 4.5} ${100 + i * 33} H640`} />)}
+      </g>
+      <path d="M640 92 H428 V392" fill="none" stroke={INK} strokeOpacity="0.35" strokeWidth="26" {...round} />
+      <path d="M640 92 H428 V392" fill="none" stroke="#fff" strokeWidth="18" {...round} />
+      <ellipse cx="520" cy="352" rx="60" ry="13" fill="#1f5a27" opacity="0.45" />
+      <Buddy x={522} y={276} r={62} color={MARIGOLD} look={[-0.9, -0.3]} mood="gasp" turn={10} />
+      {/* The shot */}
+      <path d="M196 292 Q270 190 352 176 L366 226 Q292 232 216 318 Z" fill="#fff" opacity="0.45" />
+      <path d="M232 274 Q290 212 346 192 L354 214 Q300 228 242 288 Z" fill="#fff" opacity="0.6" />
+      <g transform="translate(364 200) scale(0.5)">
+        <circle r="97" fill="#fff" stroke={INK} strokeWidth="11" />
+        {spots.map(([x, y, turn]) => <polygon key={`${x}`} points={star(0, 0, 34, 5, 0.81)} fill={INK} transform={`translate(${x} ${y}) rotate(${turn})`} />)}
+        <circle r="94" fill="url(#ball)" />
+      </g>
+      <ellipse cx="146" cy="390" rx="92" ry="19" fill="#1f5a27" opacity="0.45" />
+      <polygon points={star(228, 300, 50, 9, 0.5)} fill={MARIGOLD} stroke="#fff" strokeWidth="5" {...round} />
+      <Buddy x={148} y={290} r={92} color={COBALT} look={[0.9, -0.3]} mood="grin" turn={-8} />
+    </>
+  );
+}
+
+const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt, sumo: SumoArt, snake: SnakeArt, football: FootballArt };
 
 /** Decorative: whatever shows it also gives the game's name. */
 export function GameArt({ game }: { game: GameId }) {

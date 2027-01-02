@@ -1,8 +1,9 @@
 import {
-  GRID_H, GRID_W, MIN_PLAYERS, PLAYER_RADIUS, seconds,
+  GRID_H, GRID_W, MIN_PLAYERS, seconds,
 } from '../../shared/constants.ts';
 import { createMover } from '../../shared/movement.ts';
 import type { Burst, GameSnapshot, GameTick, Input } from '../../shared/protocol.ts';
+import { Bumps } from './bumps.ts';
 import { Knockout } from './knockout.ts';
 import { Runners, type Runner } from './runners.ts';
 import type { MiniGame } from './types.ts';
@@ -16,15 +17,8 @@ const SHRINKS = seconds(50);
 
 /** How fast a dash sends someone, in tiles per second. It carries them 5 or 6 tiles. */
 const HIT = 24;
-/** What the attacker gets back from a hit */
-const RECOIL = 4;
 /** What both get from walking into each other */
 const NUDGE = 7;
-const TOUCHING = PLAYER_RADIUS * 2;
-/** Dashes reach a little further, as lag means you aim at where people just were */
-const DASH_REACH = 0.4;
-/** How long before the same two can bump again, so one touch counts once */
-const APART = seconds(0.3);
 
 /** How long you can be over the edge before you fall. Forgives a little lag. */
 const GRACE = 3;
@@ -40,6 +34,7 @@ export class SumoBump implements MiniGame {
   #random: () => number;
   #runners = new Runners();
   #knockout = new Knockout();
+  #bumps = new Bumps({ hit: HIT, nudge: NUDGE });
   #tick = 0;
   #frozen = false;
   #practice = true;
@@ -51,8 +46,6 @@ export class SumoBump implements MiniGame {
   /** Ticks of play so far */
   #played = 0;
 
-  /** When each pair last bumped */
-  #bumped = new Map<string, number>();
   /** How many ticks each player has been over the edge */
   #overEdge = new Map<string, number>();
 
@@ -90,7 +83,7 @@ export class SumoBump implements MiniGame {
     this.#knockout.reset(practice);
     this.#pause = PAUSE;
     this.#played = 0;
-    this.#bumped.clear();
+    this.#bumps.clear();
     this.#overEdge.clear();
     this.#bursts = [];
     this.#measure();
@@ -175,38 +168,11 @@ export class SumoBump implements MiniGame {
 
   #bumpInto(runner: Runner, playing: string[]): void {
     if (this.#frozen || !playing.includes(runner.id)) return;
-    for (const id of playing) if (id !== runner.id) this.#bump(runner, this.#runners.get(id)!);
-  }
-
-  #bump(a: Runner, b: Runner): void {
-    const aDashes = a.mover.dashTicks > 0;
-    const bDashes = b.mover.dashTicks > 0;
-    const dx = b.mover.x - a.mover.x;
-    const dy = b.mover.y - a.mover.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance > TOUCHING + (aDashes || bDashes ? DASH_REACH : 0)) return;
-
-    const pair = [a.id, b.id].sort().join();
-    if (this.#tick - (this.#bumped.get(pair) ?? -APART) < APART) return;
-    this.#bumped.set(pair, this.#tick);
-
-    // From a towards b. In exactly the same place, any direction will do.
-    const nx = distance > 0 ? dx / distance : 1;
-    const ny = distance > 0 ? dy / distance : 0;
-    if (!aDashes && !bDashes) {
-      push(a, -nx, -ny, NUDGE);
-      push(b, nx, ny, NUDGE);
-      return;
+    for (const id of playing) {
+      if (id === runner.id) continue;
+      const burst = this.#bumps.between(runner, this.#runners.get(id)!, this.#tick);
+      if (burst) this.#bursts.push(burst);
     }
-    if (aDashes) push(b, nx + a.mover.fx, ny + a.mover.fy, HIT);
-    if (bDashes) push(a, b.mover.fx - nx, b.mover.fy - ny, HIT);
-    if (!aDashes) push(b, nx, ny, RECOIL);
-    if (!bDashes) push(a, -nx, -ny, RECOIL);
-    a.mover.dashTicks = 0;
-    b.mover.dashTicks = 0;
-    this.#bursts.push({
-      x: (a.mover.x + b.mover.x) / 2, y: (a.mover.y + b.mover.y) / 2, color: (aDashes ? a : b).color, hit: true,
-    });
   }
 
   #dropPlayers(playing: string[]): void {
@@ -230,13 +196,6 @@ export class SumoBump implements MiniGame {
     this.#runners.get(id)!.mover = createMover(x, y);
     this.#overEdge.delete(id);
   }
-}
-
-/** Sends someone in a direction, on top of any push they already have. */
-function push({ mover }: Runner, x: number, y: number, speed: number): void {
-  const length = Math.hypot(x, y) || 1;
-  mover.vx += (x / length) * speed;
-  mover.vy += (y / length) * speed;
 }
 
 const onCircle = (angle: number, radius: number): { x: number; y: number } =>
