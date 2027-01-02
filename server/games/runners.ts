@@ -12,10 +12,16 @@ export type Runner = {
   budget: number;
   /** How many ticks it is since we heard from this player */
   silent: number;
+  /** Kart race: how many ticks of controls are late. See `frames`. */
+  behind: number;
+  /** The least it has been behind lately, which is just how long its messages take */
+  leastBehind: number;
 };
 
 /** Inputs left waiting after a catch-up. More than this would be lasting lag. */
 const MAX_WAITING = 2;
+/** How often to forget about a delay that has become normal, in ticks */
+const SETTLE = 30;
 
 /** The players on the floor and how their controls move them, the same in every mini-game. */
 export class Runners {
@@ -24,7 +30,7 @@ export class Runners {
 
   add(id: string, color: number): void {
     const { x, y } = spawnPoint(color, MAX_PLAYERS);
-    this.#runners.set(id, { id, color, mover: createMover(x, y), queue: [], lastSeq: 0, budget: 0, silent: 0 });
+    this.#runners.set(id, { id, color, mover: createMover(x, y), queue: [], lastSeq: 0, budget: 0, silent: 0, behind: 0, leastBehind: 0 });
   }
 
   /** Returns the player removed, if they were here. */
@@ -72,11 +78,13 @@ export class Runners {
       const runner = runners[(i + this.#tick) % runners.length]!;
       const inputs = this.#takeInputs(runner, frozen);
       runner.silent = inputs.length > 0 ? 0 : runner.silent + 1;
+      this.#noteDelay(runner, frozen ? 1 : inputs.length);
       // Movement normally waits for the player's controls. If they stop coming,
       // as when someone switches tabs, a dash or a push still has to finish.
       if (!frozen && runner.silent > INPUT_ALLOWANCE) {
         stepMover(runner.mover, { seq: runner.lastSeq, dx: 0, dy: 0, dash: false });
         runner.budget = 0;
+        runner.behind = 0;
       }
       for (const input of inputs) {
         runner.lastSeq = input.seq;
@@ -89,7 +97,24 @@ export class Runners {
   }
 
   frames(): PlayerFrame[] {
-    return this.all().map((r) => ({ ...r.mover, id: r.id, color: r.color, lastSeq: r.lastSeq }));
+    return this.all().map((r) => ({
+      ...r.mover, id: r.id, color: r.color, lastSeq: r.lastSeq,
+      ...(r.mover.kart && { kart: { ...r.mover.kart }, behind: r.behind }),
+    }));
+  }
+
+  /**
+   * When a player's messages are late, they stand still for a moment and then
+   * catch up. At the speed of a kart everyone else would see that, so we say how
+   * much is missing and their browsers can fill it in.
+   */
+  #noteDelay(runner: Runner, taken: number): void {
+    runner.behind = Math.max(0, runner.behind + 1 - taken);
+    runner.leastBehind = Math.min(runner.leastBehind, runner.behind);
+    if (this.#tick % SETTLE !== 0) return;
+    // A little at a time, as others see each tick of it as a small jump
+    runner.behind -= Math.min(1, runner.leastBehind);
+    runner.leastBehind = runner.behind;
   }
 
   /**

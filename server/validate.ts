@@ -38,10 +38,11 @@ export function parseInputs(value: unknown): Input[] | null {
   const inputs: Input[] = [];
   for (const item of value as unknown[]) {
     if (typeof item !== 'object' || item === null) return null;
-    const { seq, dx, dy, dash } = item as Record<string, unknown>;
+    const { seq, dx, dy, dash, steer } = item as Record<string, unknown>;
     if (!Number.isSafeInteger(seq) || (seq as number) < 0) return null;
     if (!isAxis(dx) || !isAxis(dy) || typeof dash !== 'boolean') return null;
-    inputs.push({ seq: seq as number, dx, dy, dash });
+    if (steer !== undefined && !(typeof steer === 'number' && Math.abs(steer) <= 1)) return null;
+    inputs.push({ seq: seq as number, dx, dy, dash, ...(steer !== undefined && { steer }) });
   }
   return inputs;
 }

@@ -6,7 +6,11 @@ export type Axis = -1 | 0 | 1;
 export type Point = { x: number; y: number };
 
 /** One tick of a player's controls. `seq` counts up so the server can say how far it got. */
-export type Input = { seq: number; dx: Axis; dy: Axis; dash: boolean };
+export type Input = {
+  seq: number; dx: Axis; dy: Axis; dash: boolean;
+  /** Kart race: how far the wheel is turned, from -1 for left to 1 for right. Without it, `dx` decides. */
+  steer?: number;
+};
 
 /** A player's movement state. The server and the browser step it with the same function. */
 export type Mover = {
@@ -26,11 +30,43 @@ export type Mover = {
   turn?: number;
   /** How many ticks a dash takes to recharge, if not the usual */
   recharge?: number;
+  /** Kart race only. Then `vx` and `vy` are how fast the kart is going, not a push. */
+  kart?: Kart;
+};
+
+export type Item = 'turbo' | 'banana' | 'rocket' | 'shield';
+/** Everything about a kart apart from where it is. Times are in ticks. */
+export type Kart = {
+  /** Which track it is on, the nearest point of it, and how many times it has crossed the line */
+  track: number;
+  at: number;
+  lap: number;
+  /** What the driver asks for: how far to turn, and 1 to go or -1 to brake */
+  steer: number;
+  go: Axis;
+  /** How far the wheels have got with turning */
+  wheel: number;
+  /** How long it has been sliding round a bend, which earns a boost. Negative to the left. */
+  drift: number;
+  boost: number;
+  spin: number;
+  /** Can't be spun round */
+  safe: number;
+  shield: number;
+  item: Item | null;
+  /** Whether the button was down, as holding it uses only one item */
+  pressed: boolean;
+  /** Has finished, so it drives itself */
+  done: boolean;
 };
 
 // --- The game on the floor ---------------------------------------------------
 
-export type PlayerFrame = Mover & { id: string; color: number; lastSeq: number };
+export type PlayerFrame = Mover & {
+  id: string; color: number; lastSeq: number;
+  /** Kart race: how many ticks of this player's controls are late, and so not in here yet */
+  behind?: number;
+};
 export type Bomb = { id: number; x: number; y: number };
 /** Something to show once. `hit` is one player knocking another, rather than a splat or a fall. */
 export type Burst = { x: number; y: number; color: number; hit?: true };
@@ -57,6 +93,28 @@ export type FootballState = { ball: Ball; goals: [number, number]; mouth: number
 /** Who the goal counts for, and who touched the ball last */
 export type Goal = { team: Team; by: string | null; own: boolean };
 
+/** Kart race: something lying on the road */
+export type Banana = Point & { id: number };
+/** A rocket follows the road. `at` and `side` are where on it; see track.ts. */
+export type Rocket = { id: number; by: string; at: number; along: number; side: number };
+export type Racer = { id: string; name: string; color: number };
+/** Kart race: everything but the karts, which are in `players` */
+export type RaceState = {
+  track: number;
+  /** Computer drivers */
+  bots: Racer[];
+  /** Which item boxes have been taken and aren't back yet */
+  taken: number[];
+  bananas: Banana[];
+  rockets: Rocket[];
+  /** Everyone's ids, first to last */
+  order: string[];
+  /** How many ticks each finisher took */
+  times: Record<string, number>;
+  /** Ticks until the race ends for those still driving, once someone has finished */
+  endsIn: number | null;
+};
+
 /** Everything needed to draw the floor from nothing. */
 export type GameSnapshot = {
   tick: number;
@@ -81,6 +139,7 @@ export type GameSnapshot = {
   /** Mini football. Each player's colour is their team's. */
   football?: FootballState;
   teams?: Record<string, Team>;
+  race?: RaceState;
 };
 
 /** What changed since the previous tick. */
@@ -104,6 +163,8 @@ export type GameTick = {
   teams?: Record<string, Team>;
   /** Someone has just scored */
   goal?: Goal;
+  /** Only the parts that have changed */
+  race?: Partial<RaceState>;
 };
 
 // --- Rooms -------------------------------------------------------------------

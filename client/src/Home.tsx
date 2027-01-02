@@ -1,4 +1,4 @@
-import { GAME_IDS, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/constants.ts';
+import { GAME_IDS, MAX_PLAYERS, MIN_PLAYERS, SOLO_GAMES } from '../../shared/constants.ts';
 import { Friends, Squiggle } from './Buddy.tsx';
 import { GameArt } from './GameArt.tsx';
 import { GAMES } from './games.ts';
@@ -19,7 +19,7 @@ export function Home({ net }: { net: NetState }) {
           {GAME_IDS.map((id) => (
             <Link key={id} to={gamePage(id)} className="card game-card" label={GAMES[id].name}>
               <GameArt game={id} />
-              <span className="chip"><People />{MIN_PLAYERS}-{MAX_PLAYERS} players</span>
+              <span className="chip"><People />{SOLO_GAMES.includes(id) ? 1 : MIN_PLAYERS}-{MAX_PLAYERS} players</span>
               <span className="card-foot">
                 <span className="card-name">{GAMES[id].name}</span>
                 <span className="gold">Play</span>

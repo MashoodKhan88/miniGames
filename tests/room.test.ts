@@ -62,6 +62,14 @@ test('only the host can start, from warm-up, with two people connected', () => {
   assert.match(room.start(mia!.playerId)!, /already/i);
 });
 
+test('one person can start a game that has computer players', () => {
+  const { room, players: [mia] } = setup(['Mia'], TIMINGS, 'kart');
+  assert.equal(room.start(mia!.playerId), null);
+  assert.equal(phase(room), 'countdown');
+  const alone = setup(['Mia']);
+  assert.match(alone.room.start(alone.players[0]!.playerId)!, /one more player/);
+});
+
 test('when the host leaves, whoever has been here longest takes over', () => {
   const { room, players: [mia, sam, lee] } = setup(['Mia', 'Sam', 'Lee']);
   assert.equal(room.state().hostId, mia!.playerId);

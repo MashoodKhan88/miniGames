@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { intoTurnedView, stickDirection, type KeyState } from './game/input.ts';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { intoTurnedView, stickDirection, stickWheel, type KeyState } from './game/input.ts';
 
 /** How far the knob travels from the middle, in pixels */
 const REACH = 46;
@@ -9,8 +9,8 @@ const turned = matchMedia('(orientation: portrait)');
 /** A distance on the phone's screen, as seen in the game */
 const inGame = (x: number, y: number) => (turned.matches ? intoTurnedView(x, y) : { x, y });
 
-/** A fixed joystick on the left to steer, and a button on the right to dash, which some games call something else. */
-export function TouchControls({ keys, dash }: { keys: KeyState; dash: string }) {
+/** A fixed joystick on the left to steer, and a button on the right to dash, or whatever a game has instead. */
+export function TouchControls({ keys, dash }: { keys: KeyState; dash: ReactNode }) {
   const pad = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
@@ -26,7 +26,7 @@ export function TouchControls({ keys, dash }: { keys: KeyState; dash: string }) 
       // The knob stops at the rim, however far the thumb goes
       const reach = Math.min(1, REACH / Math.max(1, Math.hypot(x, y)));
       knob.current!.style.translate = `${x * reach}px ${y * reach}px`;
-      keys.steer(stickDirection(x, y));
+      keys.steer(stickDirection(x, y), stickWheel(x, y, REACH));
     };
     const down = (e: PointerEvent) => {
       if (thumb !== null) return;

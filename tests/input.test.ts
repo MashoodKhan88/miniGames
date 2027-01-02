@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KeyState, intoTurnedView, keyBelongsToPage, stickDirection } from '../client/src/game/input.ts';
+import { KeyState, intoTurnedView, keyBelongsToPage, stickDirection, stickWheel } from '../client/src/game/input.ts';
 
 const still = { dx: 0, dy: 0, dash: false };
 
@@ -91,4 +91,35 @@ test('with the picture turned on an upright phone, steering matches what you see
   // Turned a quarter clockwise, the top of the game is at the phone's right edge
   assert.deepEqual(intoTurnedView(40, 0), { x: 0, y: -40 }, 'towards the right edge is up');
   assert.deepEqual(intoTurnedView(0, 40), { x: 40, y: 0 }, 'down the phone is right');
+});
+
+test('a kart goes by itself, and the keys steer and brake', () => {
+  const keys = new KeyState();
+  assert.deepEqual(keys.drive(), { dx: 0, dy: -1, dash: false, steer: 0 });
+  keys.press('KeyA');
+  assert.deepEqual(keys.drive(), { dx: -1, dy: -1, dash: false });
+  keys.press('ArrowDown');
+  keys.press('Space');
+  assert.deepEqual(keys.drive(), { dx: -1, dy: 1, dash: true });
+});
+
+test('on a touchscreen the wheel turns as far as the thumb does', () => {
+  assert.deepEqual(stickWheel(0, 0, 46), { steer: 0, brake: false });
+  assert.deepEqual(stickWheel(4, 3, 46), { steer: 0, brake: false });
+  const half = stickWheel(25, 0, 46).steer;
+  assert.ok(half > 0.3 && half < 0.6);
+  assert.equal(stickWheel(-25, 0, 46).steer, -half);
+  assert.equal(stickWheel(90, 20, 46).steer, 1);
+  assert.equal(stickWheel(3, 40, 46).brake, true);
+  assert.equal(stickWheel(40, 30, 46).brake, false);
+
+  const keys = new KeyState();
+  keys.steer({ dx: 1, dy: 0 }, { steer: 0.4, brake: false });
+  assert.deepEqual(keys.drive(), { dx: 0, dy: -1, dash: false, steer: 0.4 });
+  keys.steer({ dx: 0, dy: 1 }, { steer: 0, brake: true });
+  keys.tapDash();
+  assert.deepEqual(keys.drive(), { dx: 0, dy: 1, dash: true, steer: 0 });
+  assert.equal(keys.drive().dash, false);
+  keys.clear();
+  assert.deepEqual(keys.drive(), { dx: 0, dy: -1, dash: false, steer: 0 });
 });

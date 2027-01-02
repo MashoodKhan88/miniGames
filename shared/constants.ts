@@ -33,8 +33,11 @@ export const MAX_BOMBS = 3;
 export const INPUT_ALLOWANCE = 10;
 
 /** The mini-games. Each room is for one of them. */
-export const GAME_IDS = ['paint', 'potato', 'floor', 'sumo', 'snake', 'football'] as const;
+export const GAME_IDS = ['paint', 'potato', 'floor', 'sumo', 'snake', 'football', 'kart'] as const;
 export type GameId = (typeof GAME_IDS)[number];
+
+/** Games with computer players, which one person can start */
+export const SOLO_GAMES: readonly GameId[] = ['kart'];
 
 // Rooms
 export const MIN_PLAYERS = 2;

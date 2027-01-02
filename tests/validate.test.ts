@@ -42,6 +42,12 @@ test('inputs must be a short list of well-formed controls', () => {
   for (const v of notStrings.filter((v) => !Array.isArray(v))) assert.equal(parseInputs(v), null);
 });
 
+test('a steering wheel can only be turned so far', () => {
+  const input = { seq: 1, dx: 0, dy: -1, dash: false };
+  assert.deepEqual(parseInputs([{ ...input, steer: -0.37 }]), [{ ...input, steer: -0.37 }]);
+  for (const steer of [1.01, -2, NaN, Infinity, '1', null]) assert.equal(parseInputs([{ ...input, steer }]), null);
+});
+
 test('only games that exist can be chosen', () => {
   assert.equal(parseGame('paint'), 'paint');
   assert.equal(parseGame('potato'), 'potato');
@@ -49,5 +55,6 @@ test('only games that exist can be chosen', () => {
   assert.equal(parseGame('sumo'), 'sumo');
   assert.equal(parseGame('snake'), 'snake');
   assert.equal(parseGame('football'), 'football');
+  assert.equal(parseGame('kart'), 'kart');
   for (const v of ['chess', '', 'toString', ...notStrings]) assert.equal(parseGame(v), null);
 });

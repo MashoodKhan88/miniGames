@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import type { GameId } from '../../shared/constants.ts';
+import { type GameId, TICK_MS } from '../../shared/constants.ts';
 import type {
-  ChatMessage, ClientToServer, FootballState, Goal, Input, JoinReply, RoomState, RoomSummary, ServerToClient, Team,
+  ChatMessage, ClientToServer, FootballState, Goal, Input, Item, JoinReply, RaceState, RoomState, RoomSummary, ServerToClient, Team,
 } from '../../shared/protocol.ts';
 import { ArenaState } from './game/arenaState.ts';
 import { whoDied } from './game/deaths.ts';
+import { RaceWorld } from './game/raceWorld.ts';
 import { gamePage, goTo, HOME, roomInUrl, roomPage } from './route.ts';
 
 /** `place` is where they finished, or null if nobody is left and it is a tie */
@@ -14,11 +15,21 @@ export type Death = { key: number; id: string; place: number | null };
 const DEATH_SHOWN_MS = 2800;
 const GOAL_SHOWN_MS = 1800;
 
+/** Kart race: what the screens show, which changes far less often than the race itself */
+export type RaceNews = Pick<RaceState, 'track' | 'bots' | 'order' | 'times'> & {
+  /** When the race ends for those still driving, on this computer's clock */
+  endsAt: number | null;
+  /** About our own kart */
+  lap: number;
+  item: Item | null;
+  wrongWay: boolean;
+};
+
 /**
  * The connection to the server, and everything the screens need to know from it.
  *
- * Positions arrive 30 times a second and go straight into `arena`, which the
- * canvas reads. They never pass through React, which only hears about the
+ * Positions arrive 30 times a second and go straight into `arena`, or `world` in
+ * Kart race, which the canvas reads. They never pass through React, which only hears about the
  * things that change a few times a second at most.
  */
 export type NetState = {
@@ -34,6 +45,7 @@ export type NetState = {
   notice: string | null;
   playerId: string | null;
   arena: ArenaState | null;
+  world: RaceWorld | null;
   room: RoomState | null;
   /** When this phase ends, on this computer's clock */
   phaseEndsAt: number | null;
@@ -50,10 +62,11 @@ export type NetState = {
   teams: Record<string, Team> | null;
   goals: FootballState['goals'] | null;
   goal: (Goal & { key: number }) | null;
+  race: RaceNews | null;
   chat: ChatMessage[];
 };
 
-const NO_ROOM = { playerId: null, arena: null, room: null, phaseEndsAt: null, scores: {}, out: [], deaths: [], lengths: {}, holder: null, teams: null, goals: null, goal: null, chat: [] };
+const NO_ROOM = { playerId: null, arena: null, world: null, race: null, room: null, phaseEndsAt: null, scores: {}, out: [], deaths: [], lengths: {}, holder: null, teams: null, goals: null, goal: null, chat: [] };
 
 let state: NetState = {
   online: false, resuming: savedPlace() !== null, lobby: null, peopleOnline: null, lanOrigin: null, notice: null, ...NO_ROOM,
@@ -91,11 +104,17 @@ socket.on('room', (room) => update({
   room, phaseEndsAt: room.msLeft === null ? null : performance.now() + room.msLeft,
 }));
 socket.on('snapshot', (snapshot) => {
-  state.arena?.applySnapshot(snapshot, performance.now());
+  if (snapshot.race) state.world?.applySnapshot(snapshot);
+  else state.arena?.applySnapshot(snapshot, performance.now());
+  updateRace();
   update({ scores: snapshot.scores, out: snapshot.out ?? [], lengths: snapshot.lengths ?? {}, holder: snapshot.potato?.holder ?? null,
     teams: snapshot.teams ?? null, goals: snapshot.football?.goals ?? null });
 });
 socket.on('tick', (tick) => {
+  if (state.race) {
+    state.world!.applyTick(tick);
+    return updateRace();
+  }
   state.arena?.applyTick(tick, performance.now());
   if (tick.scores) update({ scores: tick.scores });
   if (tick.lengths) update({ lengths: tick.lengths });
@@ -113,6 +132,17 @@ socket.on('closed', (reason) => {
   leaveRoom(); // also puts us back on the lobby's mailing list
   update({ notice: reason });
 });
+
+/** Tells the screens about the race, if there is anything new to show. */
+function updateRace(): void {
+  const { world, race: old } = state;
+  if (!world?.race) return;
+  const { track, bots, order, times, endsIn } = world.race;
+  const endsAt = endsIn === null ? null : (old?.endsAt ?? performance.now() + endsIn * TICK_MS);
+  const race: RaceNews = { track, bots, order, times, endsAt, lap: world.mine?.lap ?? 0, item: world.mine?.item ?? null, wrongWay: world.wrongWay };
+  const changed = !old || (Object.keys(race) as (keyof RaceNews)[]).some((key) => race[key] !== old[key]);
+  if (changed) update({ race });
+}
 
 let deathCount = 0;
 function announceDeath(id: string, stillIn: number): void {
@@ -138,6 +168,7 @@ function enterRoom(reply: Extract<JoinReply, { ok: true }>): void {
     notice: null,
     playerId: reply.playerId,
     arena: new ArenaState(reply.playerId),
+    world: new RaceWorld(reply.playerId),
   });
 }
 

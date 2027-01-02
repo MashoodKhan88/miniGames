@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChatMessage } from '../../shared/protocol.ts';
-import { Arena } from './Arena.tsx';
 import { Chat } from './Chat.tsx';
 import { GAMES } from './games.ts';
 import { canFullScreen, goFullScreen } from './fullScreen.ts';
 import { leaveRoom } from './net.ts';
 import { PAINTS } from './paints.ts';
-import { CopyLink, Overlays, Status, winnersOf } from './RoomParts.tsx';
-import type { RoomProps } from './RoomView.tsx';
+import { CopyLink, Overlays, Status } from './RoomParts.tsx';
+import { ItemButton, RaceBoard } from './RaceParts.tsx';
+import { GameView, racing, type RoomProps } from './RoomView.tsx';
 import { Scoreboard } from './Scoreboard.tsx';
 import { TouchControls } from './TouchControls.tsx';
 import { useVisibleArea } from './visibleArea.ts';
@@ -20,19 +20,21 @@ const MESSAGE_SHOWN_MS = 6000;
  * top. It is always sideways. If the phone is upright, perhaps because its
  * rotation is locked, the stylesheet turns the whole thing a quarter.
  */
-export function TouchRoom({ net, room, arena, selfId, keys, secondsLeft, link }: RoomProps) {
+export function TouchRoom(props: RoomProps) {
+  const { net, room, selfId, keys, secondsLeft, link } = props;
   const [open, setOpen] = useState<'chat' | 'menu' | null>(null);
   const warmup = room.phase === 'warmup';
   useVisibleArea();
 
   return (
-    <main className="touch-room">
-      <Arena arena={arena} game={room.game} keys={keys} players={room.players} online={net.online} winners={winnersOf(room)} follow />
-      <TouchControls keys={keys} dash={GAMES[room.game].dash ?? 'Dash'} />
+    <main className={`touch-room game-${room.game}`}>
+      <GameView {...props} follow />
+      <TouchControls keys={keys} dash={net.race ? <ItemButton item={net.race.item} /> : GAMES[room.game].dash ?? 'Dash'} />
 
-      <Scoreboard room={room} scores={net.scores} lengths={net.lengths} selfId={selfId} out={net.out} holder={net.holder} teams={net.teams} />
+      {net.race && room.phase === 'results' ? null : net.race && racing(room) ? <RaceBoard room={room} race={net.race} selfId={selfId} />
+        : <Scoreboard room={room} scores={net.scores} lengths={net.lengths} selfId={selfId} out={net.out} holder={net.holder} teams={net.teams} />}
       <div className="top">
-        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} out={net.out} holder={net.holder} goals={net.goals} />
+        <Status room={room} selfId={selfId} secondsLeft={secondsLeft} out={net.out} holder={net.holder} goals={net.goals} race={net.race} />
         {warmup && <div className="invite"><span className="room-code">{room.code}</span><CopyLink link={link} /></div>}
       </div>
       <div className="corner">

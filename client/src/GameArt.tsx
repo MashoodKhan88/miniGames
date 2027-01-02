@@ -265,7 +265,67 @@ function FootballArt() {
   );
 }
 
-const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt, sumo: SumoArt, snake: SnakeArt, football: FootballArt };
+/** A kart from the front, with its wheels on the ground at 0, and its driver */
+function KartFront({ x, y, size, color, lean = 0, children }: { x: number; y: number; size: number; color: string; lean?: number; children: ReactNode }) {
+  const edge = { stroke: darker(color), strokeWidth: 7, ...round } as const;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size}) rotate(${lean})`}>
+      <ellipse cy="2" rx="176" ry="24" fill={INK} opacity="0.35" />
+      <rect x="-112" y="-236" width="224" height="26" rx="11" fill={color} style={{ stroke: edge.stroke }} strokeWidth="7" />
+      <path d="M-62 -206 V-150 M62 -206 V-150" stroke={INK} strokeWidth="14" />
+      {[-136, 136].map((side) => (
+        <g key={side} transform={`translate(${side} -52)`}>
+          <rect x="-34" y="-54" width="68" height="108" rx="24" fill="#2b3050" stroke={INK} strokeWidth="7" />
+          <path d="M-20 -34 H20 M-24 -12 H24 M-24 12 H24 M-20 34 H20" stroke="#565d85" strokeWidth="8" {...round} />
+        </g>
+      ))}
+      <g transform="translate(0 -176)">{children}</g>
+      <path d="M-104 -30 L-84 -104 Q-78 -122 -58 -122 H58 Q78 -122 84 -104 L104 -30 Z" fill={color} {...edge} style={{ stroke: edge.stroke }} />
+      <path d="M-20 -120 H20 L28 -34 H-28 Z" fill="#fff" opacity="0.92" />
+      <rect x="-122" y="-46" width="244" height="34" rx="16" fill="#fff" stroke={INK} strokeWidth="7" />
+      {[-70, 70].map((side) => <circle key={side} cx={side} cy="-76" r="14" fill="#ffe27a" stroke={INK} strokeWidth="6" />)}
+    </g>
+  );
+}
+
+function KartArt() {
+  const helmet = (color: string) => (
+    <g>
+      <path d="M-103 -22 A104 104 0 0 1 103 -22 Q0 -52 -103 -22 Z" fill="#fff" stroke={INK} strokeWidth="7" {...round} />
+      <path d="M-20 -101 Q0 -106 20 -101 L26 -36 Q0 -40 -26 -36 Z" fill={color} />
+    </g>
+  );
+  return (
+    <>
+      <rect width="600" height="480" fill="#6cc4f7" />
+      <circle cx="96" cy="76" r="44" fill="#ffe27a" />
+      <g fill="#fff"><ellipse cx="250" cy="70" rx="56" ry="18" /><ellipse cx="226" cy="58" rx="28" ry="20" /><ellipse cx="520" cy="46" rx="60" ry="17" /><ellipse cx="546" cy="34" rx="28" ry="18" /></g>
+      <path d="M0 172 Q80 92 190 156 Q300 76 420 150 Q520 96 600 158 V480 H0 Z" fill="#4a9c40" />
+      <path d="M0 190 H600 V480 H0 Z" fill="#67bf48" />
+      {/* The road, sweeping round from the right */}
+      <path d="M-40 480 Q120 250 400 214 Q500 200 470 178 H560 Q640 214 560 262 Q470 320 640 480 Z" fill="#fff" />
+      <path d="M0 480 Q150 264 412 224 Q520 206 496 180 H544 Q606 214 534 256 Q432 318 596 480 Z" fill="#5b6076" />
+      {[[40, 436, 88, 380], [128, 338, 190, 296], [240, 268, 312, 242]].map(([x1, y1, x2, y2]) => <path key={x1} d={`M${x1! - 34} ${y1} L${x2! - 30} ${y2}`} stroke={TOMATO} strokeWidth="15" />)}
+      <path d="M330 470 Q350 360 420 300 M452 270 Q480 250 500 238" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="9" strokeDasharray="44 30" />
+      {/* Whoever is in second */}
+      <KartFront x={452} y={306} size={0.43} color={MARIGOLD} lean={-5}>
+        <Buddy x={0} y={0} r={92} color={MARIGOLD} look={[-0.7, 0.3]} mood="gasp" />{helmet(MARIGOLD)}
+      </KartFront>
+      <g transform="translate(528 372) rotate(14)">
+        <path d="M-36 10 Q-20 -20 0 -34 Q20 -20 36 10 Q16 2 0 -8 Q-16 2 -36 10 Z M0 -30 Q8 0 2 22 Q-10 8 -6 -14 Z" fill="#ffd92e" stroke="#a87400" strokeWidth="5" {...round} />
+        <path d="M-5 -32 L-3 -48 H6 L6 -32 Z" fill="#8a5a1e" />
+      </g>
+      {/* Speed, and then the leader */}
+      <g stroke="#fff" strokeOpacity="0.65" strokeWidth="9" strokeLinecap="round"><path d="M18 250 H92" /><path d="M396 340 H452" /><path d="M6 312 H58" /></g>
+      <polygon points={star(64, 356, 46, 9, 0.5)} fill={MARIGOLD} stroke="#fff" strokeWidth="5" {...round} />
+      <KartFront x={226} y={382} size={0.92} color={COBALT} lean={5}>
+        <Buddy x={0} y={0} r={92} color={COBALT} look={[0.5, 0.1]} mood="grin" />{helmet(TOMATO)}
+      </KartFront>
+    </>
+  );
+}
+
+const ART: Record<GameId, () => ReactNode> = { paint: PaintArt, potato: PotatoArt, floor: FloorArt, sumo: SumoArt, snake: SnakeArt, football: FootballArt, kart: KartArt };
 
 /** Decorative: whatever shows it also gives the game's name. */
 export function GameArt({ game }: { game: GameId }) {

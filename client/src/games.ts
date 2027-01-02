@@ -11,6 +11,8 @@ type GameInfo = {
   knockout: boolean;
   /** What the dash button says, if not "Dash" */
   dash?: string;
+  /** How to play on a keyboard, if not by moving and dashing */
+  keyboard?: string;
   /** What happened to a player who went out: told to them, and to everyone else */
   death?: { you: string; them: string };
 };
@@ -89,5 +91,18 @@ export const GAMES: Record<GameId, GameInfo> = {
     hint: 'Run into the ball to take it, then kick. Touch whoever has it to steal it.',
     knockout: false,
     dash: 'Kick',
+  },
+  kart: {
+    name: 'Kart Race',
+    pitch: 'Three laps. Grab boxes, dodge bananas, and get home first.',
+    rules: [
+      'Your kart goes by itself. You only steer, and pull back to brake.',
+      'Drive through a box for a turbo, a banana, a rocket or a shield.',
+      'Hold a sharp turn until you see sparks, then straighten up for a boost.',
+      'Play alone or with friends. Computer drivers fill the empty places.',
+    ],
+    hint: 'The kart drives itself forward. Boxes give you items. Arrows on the road, and long slides round bends, give you a boost.',
+    knockout: false,
+    keyboard: 'Steer with A and D or the arrow keys. Brake with S. Use your item with Space.',
   },
 };

@@ -107,6 +107,21 @@ Requested as "very easy and much fun to play". The rest is **(call)**.
 - In 200 simulated matches there were 6 or 7 goals on average, and the ball changed hands about 40 times a minute.
 - **The ball and lag:** you are drawn in the present and everyone else slightly in the past. The ball is predicted in the browser while it is yours or near you, and drawn in the past while someone else has it, sliding between the two (`ballView.ts`). Stealing is decided only by the server.
 
+## Seventh mini-game: Kart Race
+
+Requested as "develop this very very strongly and it should be very smooth". The rest is **(call)**.
+
+- Three laps, seen in 3D from behind your kart. There are three tracks, Sunny Meadow, Dusty Canyon and Frosty Peak, taken in turn. Warm-up is free practice on the next one.
+- **Easy to control:** the kart goes by itself. The joystick steers by how far it is pushed, and pulling it back brakes. Near the edge of the road the kart turns itself back a little, and barriers turn you along them, so nobody gets stuck.
+- **Something to get good at:** holding a sharp turn slides the kart. Sliding for 0.6 s earns a boost, and 1.25 s a better one.
+- **Items:** a turbo, a banana, a rocket that finds the next kart, and a shield. The further back you are, the better they get. After spinning out you are safe for a moment.
+- **One person can play.** Computer drivers fill the grid up to 6. Anyone who joins during a race takes over one of them.
+- **Close races:** computer drivers share themselves out between the people and wait for theirs, each around its own place, from just behind to some way ahead. In simulated races a beginner came in at 4.6 of 6 on average, an average player 4.2, a good one 2.3 and an expert 1.5. The gap to the winner averaged 1 to 4 s.
+- Once the first person finishes, the others have 30 s. A race never lasts more than 4 minutes.
+- **Lag:** the browser plays the whole race forward to the present, as the README explains. In simulated races nobody visibly jumped, even with 110 to 200 ms each way.
+- three.js draws it. It is the one game that isn't drawn with the Canvas API, and only its players download it (about 150 kB). Everything is still made in code, without image or model files.
+- Things that never move are joined together, so a frame takes about 50 drawing commands. If a device can't keep up, the picture gets less sharp rather than less smooth.
+
 ## How the games look
 
 Each game has its own place: an artist's studio, a kitchen with a hot stove around it, stone slabs over lava, a sumo ring in a pond, a garden with a hedge around it, and a small football stadium.
@@ -122,7 +137,7 @@ Each game has its own place: an artist's studio, a kitchen with a hot stove arou
 
 ## Rooms
 
-- 2 to 8 players, with a 4-letter code. Rooms are listed live in the lobby. Join from the list, by code, or through a `?room=CODE` link. **(call)**
+- 2 to 8 players, or 1 to 8 in Kart Race, with a 4-letter code. Rooms are listed live in the lobby. Join from the list, by code, or through a `?room=CODE` link. **(call)**
 - The creator is host. If the host leaves, the longest-present player becomes host.
 
 | Phase | What happens | Ends when |

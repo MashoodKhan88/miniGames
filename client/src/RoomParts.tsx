@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { MIN_PLAYERS } from '../../shared/constants.ts';
+import { MIN_PLAYERS, SOLO_GAMES } from '../../shared/constants.ts';
 import { ENOUGH_GOALS } from '../../shared/football.ts';
 import type { FootballState, RoomState, RoundResult } from '../../shared/protocol.ts';
 import { GAMES } from './games.ts';
-import { type Death, type NetState, startGame } from './net.ts';
+import { type Death, type NetState, type RaceNews, startGame } from './net.ts';
 import { PAINTS, TEAMS } from './paints.ts';
+import { ordinal, RaceCalls, RaceResults, RaceStatus } from './RaceParts.tsx';
 import { copyText } from './share.ts';
 
 // Pieces shared by the computer and phone versions of the room.
 
-type StatusProps = { room: RoomState; selfId: string; secondsLeft: number; out: string[]; holder: string | null; goals: FootballState['goals'] | null };
+type StatusProps = { room: RoomState; selfId: string; secondsLeft: number; out: string[]; holder: string | null; goals: FootballState['goals'] | null; race: RaceNews | null };
 
 /** The timer during a round; otherwise what is happening and what to do about it. */
-export function Status({ room, selfId, secondsLeft, out, holder, goals }: StatusProps) {
+export function Status({ room, selfId, secondsLeft, out, holder, goals, race }: StatusProps) {
   const [problem, setProblem] = useState<string | null>(null);
 
   if (room.phase === 'round' && GAMES[room.game].knockout) {
@@ -22,6 +23,7 @@ export function Status({ room, selfId, secondsLeft, out, holder, goals }: Status
     // Games without a time limit end when there is one player left
     if (room.msLeft === null) return <p className="status">{left} still in</p>;
   }
+  if (room.phase === 'round' && race) return <RaceStatus race={race} selfId={selfId} />;
   if (room.phase === 'round' && goals) return <Match goals={goals} secondsLeft={room.msLeft === null ? null : secondsLeft} />;
   if (room.phase === 'round') {
     return (
@@ -34,7 +36,7 @@ export function Status({ room, selfId, secondsLeft, out, holder, goals }: Status
   if (room.phase === 'results') return <p className="status">Back to warm-up in {secondsLeft}</p>;
 
   const here = room.players.filter((p) => p.connected).length;
-  if (here < MIN_PLAYERS) return <p className="status">Warm up while you wait for someone to join</p>;
+  if (here < MIN_PLAYERS && !SOLO_GAMES.includes(room.game)) return <p className="status">Warm up while you wait for someone to join</p>;
   if (room.hostId !== selfId) {
     const host = room.players.find((p) => p.id === room.hostId);
     return <p className="status">Waiting for {host?.name} to start {GAMES[room.game].name}</p>;
@@ -79,7 +81,9 @@ export function Overlays({ room, selfId, secondsLeft, net }: OverlayProps) {
       {justStarted && <p className="countdown go"><span>Go!</span></p>}
       {room.phase === 'round' && mine && <YouDied key={mine.key} place={mine.place} how={GAMES[room.game].death?.you} />}
       {room.phase === 'round' && <Fallen room={room} deaths={deaths.filter((d) => d !== mine)} />}
-      {room.phase === 'results' && room.results && (
+      {net.race && <RaceCalls room={room} net={net} selfId={selfId} />}
+      {room.phase === 'results' && net.race && <RaceResults room={room} race={net.race} selfId={selfId} />}
+      {room.phase === 'results' && room.results && !net.race && (
         <Results results={room.results} ranked={GAMES[room.game].knockout} match={goals && teams && { goals, teams }} />
       )}
       {!online && <p className="reconnecting" role="status">Reconnecting…</p>}
@@ -206,8 +210,6 @@ function Results({ results, ranked, match }: ResultsProps) {
     </section>
   );
 }
-
-const ordinal = (n: number): string => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`;
 
 export function CopyLink({ link }: { link: string }) {
   const [result, setResult] = useState<'copied' | 'failed' | null>(null);

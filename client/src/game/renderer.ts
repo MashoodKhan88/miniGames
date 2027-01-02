@@ -26,7 +26,7 @@ const CONFETTI = 130;
 /** How long a player wobbles after a knock, and how close to it they have to be */
 const WOBBLE_MS = 380;
 const WOBBLE_REACH = 2.6;
-const DUST: Record<GameId, string[]> = {
+const DUST: Record<Exclude<GameId, 'kart'>, string[]> = {
   paint: ['#fff', '#e5d6c0'], potato: ['#fff', '#f0d6bf'], floor: ['#c9cfdb', '#9aa3b5'], sumo: ['#fbe6bd', '#d9ae6c'],
   snake: ['#f3ffd9', '#9cc46a'], football: ['#d5f2b5', '#7cc26a'],
 };
@@ -45,7 +45,7 @@ export class Renderer {
   #canvas: HTMLCanvasElement;
   #ctx: CanvasRenderingContext2D;
   #map: HTMLCanvasElement | null;
-  #game: GameId;
+  #game: keyof typeof DUST;
   #ground: Ground;
   #frame = 0;
   #bursts: (Burst & { start: number })[] = [];
@@ -65,7 +65,7 @@ export class Renderer {
   #football = new Football();
   #stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement | null, game: GameId) {
+  constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement | null, game: keyof typeof DUST) {
     this.#map = map;
     this.#game = game;
     this.#ground = createGround(game, map !== null);

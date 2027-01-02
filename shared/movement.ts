@@ -2,6 +2,7 @@ import {
   DASH_COOLDOWN_TICKS, DASH_MULTIPLIER, DASH_TICKS,
   GRID_H, GRID_W, PLAYER_RADIUS, PLAYER_SPEED, PUSH_FADE, PUSH_STUN, TICK_RATE,
 } from './constants.ts';
+import { type KartMover, stepKart } from './kart.ts';
 import type { Input, Mover } from './protocol.ts';
 
 export function createMover(x: number, y: number): Mover {
@@ -16,6 +17,7 @@ export function createMover(x: number, y: number): Mover {
  * identical arithmetic, the prediction is normally exactly right.
  */
 export function stepMover(m: Mover, input: Input): void {
+  if (m.kart) return stepKart(m as KartMover, input);
   const steering = input.dx !== 0 || input.dy !== 0;
   const moving = steering || m.turn !== undefined;
   if (steering) {

@@ -9,12 +9,16 @@ const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | 'dash'> = {
 };
 
 export type Direction = { dx: Axis; dy: Axis };
+/** Kart race: how far the wheel is turned, from -1 to 1 */
+export type Wheel = { steer: number; brake: boolean };
+const HANDS_OFF: Wheel = { steer: 0, brake: false };
 
 /** What the player is pressing, on a keyboard or a touchscreen. Keys go by position, so WASD works on any layout. */
 export class KeyState {
   #held = new Set<string>();
   #dashTapped = false;
   #stick: Direction = { dx: 0, dy: 0 };
+  #wheel = HANDS_OFF;
 
   /** Returns whether the key is one the game uses. */
   press(code: string): boolean {
@@ -30,8 +34,9 @@ export class KeyState {
   }
 
   /** Point the thumb pad. It stays that way until told otherwise. */
-  steer(direction: Direction): void {
+  steer(direction: Direction, wheel = HANDS_OFF): void {
     this.#stick = direction;
+    this.#wheel = wheel;
   }
 
   tapDash(): void {
@@ -43,6 +48,7 @@ export class KeyState {
     this.#held.clear();
     this.#dashTapped = false;
     this.#stick = { dx: 0, dy: 0 };
+    this.#wheel = HANDS_OFF;
   }
 
   /** The controls for one tick. */
@@ -54,6 +60,25 @@ export class KeyState {
     const dy = (on('down') - on('up')) as Axis;
     return dx === 0 && dy === 0 ? { ...this.#stick, dash } : { dx, dy, dash };
   }
+
+  /** The controls of a kart for one tick. It goes by itself unless you brake. */
+  drive(): { dx: Axis; dy: Axis; dash: boolean; steer?: number } {
+    const on = (action: string) => [...this.#held].some((code) => KEYS[code] === action);
+    const dash = this.#dashTapped || on('dash');
+    this.#dashTapped = false;
+    const dy = on('down') || this.#wheel.brake ? 1 : -1;
+    const dx = (Number(on('right')) - Number(on('left'))) as Axis;
+    return dx === 0 ? { dx, dy, dash, steer: this.#wheel.steer } : { dx, dy, dash };
+  }
+}
+
+/** Steering is fine near the middle of the stick, for small corrections, and all the way over a little before its rim. */
+export function stickWheel(x: number, y: number, reach: number): Wheel {
+  const pushed = Math.max(0, Math.abs(x) - 6) / (reach * 0.92 - 6);
+  return {
+    steer: (Math.sign(x) * Math.round(Math.min(1, pushed) ** 1.3 * 100)) / 100 + 0,
+    brake: y > reach * 0.55 && y > Math.abs(x),
+  };
 }
 
 /** Thumb movements smaller than this, in pixels, are ignored */

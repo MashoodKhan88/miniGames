@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   CHAT_BURST, CHAT_HISTORY, CHAT_WINDOW_TICKS, type GameId, MAX_PLAYERS, MIN_PLAYERS,
-  NAME_MAX, TICK_MS, TIMINGS, type Timings,
+  NAME_MAX, SOLO_GAMES, TICK_MS, TIMINGS, type Timings,
 } from '../shared/constants.ts';
 import type {
   ChatMessage, Input, Phase, RoomState, RoomSummary, RoundResult, ServerToClient,
@@ -131,7 +131,7 @@ export class Room {
     if (playerId !== this.#host?.id) return 'Only the host can start the game.';
     if (this.#phase !== 'warmup') return 'The game has already started.';
     const here = this.#members.filter((m) => m.holdLeft === null).length;
-    if (here < MIN_PLAYERS) return 'You need at least one more player to start.';
+    if (here < MIN_PLAYERS && !SOLO_GAMES.includes(this.game)) return 'You need at least one more player to start.';
     for (const member of this.#members) {
       if (member.holdLeft !== null) member.holdLeft = Math.min(member.holdLeft, this.#timings.hold);
     }
